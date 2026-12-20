@@ -2,150 +2,434 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#061525">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PODER MENTAL AR</title>
 
-    <title>PODER MENTAL AR</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
 
-    <style>
-        * {
-            box-sizing: border-box;
-        }
+    body {
+      margin: 0;
+      background: #020811;
+      color: #e8fbff;
+      font-family: Arial, sans-serif;
+      text-align: center;
+    }
 
-        body {
-            margin: 0;
-            padding: 20px;
-            min-height: 100vh;
-            background: #061525;
-            color: #00eaff;
-            font-family: Arial, sans-serif;
-            text-align: center;
-        }
+    header {
+      padding: 18px 10px;
+      background: #061b2b;
+      border-bottom: 1px solid #00d9ff;
+    }
 
-        h1 {
-            margin: 15px 0;
-            letter-spacing: 3px;
-            text-shadow: 0 0 15px #00eaff;
-        }
+    h1 {
+      margin: 0;
+      color: #00eaff;
+      letter-spacing: 3px;
+      text-shadow: 0 0 12px #00cfff;
+    }
 
-        p {
-            color: #a5dce5;
-        }
+    .subtitulo {
+      color: #8bddea;
+      margin-top: 8px;
+      font-size: 13px;
+    }
 
-        .contenedor {
-            width: 100%;
-            max-width: 850px;
-            margin: 20px auto;
-            overflow: hidden;
-            border: 2px solid #00eaff;
-            border-radius: 15px;
-            box-shadow: 0 0 25px #007c99;
-            background: #000;
-        }
+    .controles {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 9px;
+      padding: 15px 8px;
+    }
 
-        video {
-            display: block;
-            width: 100%;
-            height: auto;
-            transform: scaleX(1);
-        }
+    button {
+      border: 1px solid #00dfff;
+      background: #062b40;
+      color: white;
+      padding: 12px 15px;
+      border-radius: 9px;
+      font-size: 14px;
+      cursor: pointer;
+    }
 
-        .controles {
-            display: flex;
-            justify-content: center;
-            flex-wrap: wrap;
-            gap: 15px;
-            margin: 20px;
-        }
+    button:active {
+      background: #08718c;
+    }
 
-        button {
-            padding: 14px 25px;
-            border: 1px solid #00eaff;
-            border-radius: 10px;
-            background: #082d50;
-            color: white;
-            font-size: 16px;
-            cursor: pointer;
-            box-shadow: 0 0 12px #007c99;
-        }
+    .escenario {
+      position: relative;
+      width: 95%;
+      max-width: 900px;
+      margin: 10px auto;
+      overflow: hidden;
+      border: 2px solid #00dfff;
+      border-radius: 12px;
+      background: #000;
+      box-shadow: 0 0 20px #007caa;
+    }
 
-        button:active {
-            background: #006b80;
-        }
+    video {
+      display: block;
+      width: 100%;
+      height: auto;
+      transform: none;
+    }
 
-        #estado {
-            color: #8ffaff;
-            margin-top: 15px;
-        }
-    </style>
+    canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    #estado {
+      padding: 12px;
+      color: #00eaff;
+      font-size: 14px;
+    }
+
+    .ayuda {
+      max-width: 600px;
+      margin: 10px auto 25px;
+      padding: 12px;
+      color: #b9e9f1;
+      font-size: 13px;
+      line-height: 1.7;
+    }
+  </style>
 </head>
 
 <body>
 
+  <header>
     <h1>PODER MENTAL AR</h1>
+    <div class="subtitulo">CONTROL DE OBJETOS CON LAS MANOS</div>
+  </header>
 
-    <p>Controla tu espacio con tus manos</p>
+  <div class="controles">
+    <button id="activar">Activar cámara</button>
+    <button id="detener">Apagar cámara</button>
+    <button id="crear">Crear bloque</button>
+    <button id="agrandar">Agrandar</button>
+    <button id="reducir">Reducir</button>
+  </div>
 
-    <div class="contenedor">
-        <video id="camara" autoplay playsinline muted></video>
-    </div>
+  <div class="escenario">
+    <video id="video" autoplay playsinline muted></video>
+    <canvas id="lienzo"></canvas>
+  </div>
 
-    <div class="controles">
-        <button id="activar">Activar cámara</button>
-        <button id="detener">Detener cámara</button>
-    </div>
+  <div id="estado">Cámara apagada</div>
 
-    <p id="estado">Cámara apagada</p>
+  <div class="ayuda">
+    <strong>CONTROLES:</strong><br>
+    Junta pulgar e índice para agarrar y mover un bloque.<br>
+    Separa los dedos para soltarlo.<br>
+    Usa AGRANDAR y REDUCIR para cambiar su tamaño.<br>
+    Mantén la señal ✌️ durante un segundo para borrar el bloque seleccionado.
+  </div>
 
-    <script>
-        const video = document.getElementById("camara");
-        const estado = document.getElementById("estado");
-        const activar = document.getElementById("activar");
-        const detener = document.getElementById("detener");
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
 
-        let flujo = null;
+  <script>
+    const video = document.getElementById("video");
+    const canvas = document.getElementById("lienzo");
+    const ctx = canvas.getContext("2d");
+    const estado = document.getElementById("estado");
 
-        async function iniciarCamara() {
-            try {
-                if (flujo) {
-                    flujo.getTracks().forEach(track => track.stop());
-                }
+    let camara = null;
+    let manos = null;
+    let bloques = [];
+    let seleccionado = null;
+    let agarrando = false;
+    let tiempoBorrar = null;
+    let procesando = false;
 
-                flujo = await navigator.mediaDevices.getUserMedia({
-                    audio: false,
-                    video: {
-                        facingMode: { ideal: "environment" },
-                        width: { ideal: 1280 },
-                        height: { ideal: 720 }
-                    }
-                });
+    function ajustarCanvas() {
+      const ancho = video.videoWidth || 640;
+      const alto = video.videoHeight || 480;
 
-                video.srcObject = flujo;
-                await video.play();
+      canvas.width = ancho;
+      canvas.height = alto;
 
-                estado.textContent = "Cámara activada correctamente";
-            } catch (error) {
-                console.error(error);
+      dibujarBloques();
+    }
 
-                estado.textContent =
-                    "No se pudo activar la cámara. Revisa los permisos.";
-            }
+    function crearBloque() {
+      const bloque = {
+        x: canvas.width / 2 || 320,
+        y: canvas.height / 2 || 240,
+        tamano: 90
+      };
+
+      bloques.push(bloque);
+      seleccionado = bloque;
+      dibujarBloques();
+
+      estado.textContent = "Bloque holográfico creado";
+    }
+
+    function dibujarBloques() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      bloques.forEach(bloque => {
+        const s = bloque.tamano;
+        const x = bloque.x - s / 2;
+        const y = bloque.y - s / 2;
+
+        ctx.save();
+
+        ctx.shadowColor = "#00eaff";
+        ctx.shadowBlur = 22;
+        ctx.strokeStyle = "#00eaff";
+        ctx.lineWidth = 3;
+
+        ctx.fillStyle = "rgba(0, 220, 255, 0.13)";
+        ctx.fillRect(x, y, s, s);
+        ctx.strokeRect(x, y, s, s);
+
+        ctx.strokeStyle = "rgba(150,250,255,0.8)";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x + 8, y + 8, s - 16, s - 16);
+
+        ctx.fillStyle = "#aafaff";
+        ctx.font = "bold 13px Arial";
+        ctx.textAlign = "center";
+        ctx.fillText("HOLOGRAMA", bloque.x, bloque.y + 5);
+
+        if (bloque === seleccionado) {
+          ctx.strokeStyle = "#ffffff";
+          ctx.setLineDash([5, 5]);
+          ctx.strokeRect(x - 6, y - 6, s + 12, s + 12);
         }
 
-        function detenerCamara() {
-            if (flujo) {
-                flujo.getTracks().forEach(track => track.stop());
-                flujo = null;
-            }
+        ctx.restore();
+      });
+    }
 
-            video.srcObject = null;
-            estado.textContent = "Cámara apagada";
+    function distancia(a, b) {
+      return Math.hypot(a.x - b.x, a.y - b.y);
+    }
+
+    function dedoArriba(punta, articulacion) {
+      return punta.y < articulacion.y;
+    }
+
+    function procesarManos(resultado) {
+      if (!resultado.multiHandLandmarks ||
+          resultado.multiHandLandmarks.length === 0) {
+        agarrando = false;
+        tiempoBorrar = null;
+        seleccionado = null;
+        dibujarBloques();
+        return;
+      }
+
+      const mano = resultado.multiHandLandmarks[0];
+
+      const pulgar = mano[4];
+      const indice = mano[8];
+      const medio = mano[12];
+      const anular = mano[16];
+      const menique = mano[20];
+
+      const x = indice.x * canvas.width;
+      const y = indice.y * canvas.height;
+
+      const pellizco = distancia(pulgar, indice) < 0.055;
+
+      const indiceArriba = dedoArriba(mano[8], mano[6]);
+      const medioArriba = dedoArriba(mano[12], mano[10]);
+      const anularAbajo = !dedoArriba(mano[16], mano[14]);
+      const meniqueAbajo = !dedoArriba(mano[20], mano[18]);
+
+      const victoria =
+        indiceArriba &&
+        medioArriba &&
+        anularAbajo &&
+        meniqueAbajo;
+
+      if (victoria && seleccionado) {
+        if (!tiempoBorrar) {
+          tiempoBorrar = Date.now();
         }
 
-        activar.addEventListener("click", iniciarCamara);
-        detener.addEventListener("click", detenerCamara);
-    </script>
+        if (Date.now() - tiempoBorrar > 1000) {
+          bloques = bloques.filter(b => b !== seleccionado);
+          seleccionado = null;
+          tiempoBorrar = null;
+          estado.textContent = "Bloque eliminado";
+        }
+
+        dibujarBloques();
+        return;
+      } else {
+        tiempoBorrar = null;
+      }
+
+      if (pellizco) {
+        if (!agarrando) {
+          let bloqueCercano = null;
+          let menorDistancia = Infinity;
+
+          bloques.forEach(bloque => {
+            const d = Math.hypot(
+              bloque.x - x,
+              bloque.y - y
+            );
+
+            if (d < bloque.tamano && d < menorDistancia) {
+              menorDistancia = d;
+              bloqueCercano = bloque;
+            }
+          });
+
+          seleccionado = bloqueCercano;
+          agarrando = true;
+        }
+
+        if (seleccionado) {
+          seleccionado.x = x;
+          seleccionado.y = y;
+          estado.textContent = "Bloque agarrado";
+        } else {
+          estado.textContent = "Acerca tus dedos a un bloque";
+        }
+      } else {
+        if (agarrando && seleccionado) {
+          estado.textContent = "Bloque soltado";
+        }
+
+        agarrando = false;
+      }
+
+      dibujarBloques();
+    }
+
+    async function activarCamara() {
+      try {
+        estado.textContent = "Buscando cámara trasera...";
+
+        await detenerCamara();
+
+        if (!navigator.mediaDevices ||
+            !navigator.mediaDevices.getUserMedia) {
+          throw new Error("El navegador no permite acceder a la cámara.");
+        }
+
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: false,
+          video: {
+            facingMode: { exact: "environment" },
+            width: { ideal: 1280 },
+            height: { ideal: 720 }
+          }
+        });
+
+        video.srcObject = stream;
+        await video.play();
+
+        ajustarCanvas();
+
+        if (!manos) {
+          manos = new Hands({
+            locateFile: archivo =>
+              "https://cdn.jsdelivr.net/npm/@mediapipe/hands/" + archivo
+          });
+
+          manos.setOptions({
+            maxNumHands: 1,
+            modelComplexity: 1,
+            minDetectionConfidence: 0.7,
+            minTrackingConfidence: 0.7
+          });
+
+          manos.onResults(procesarManos);
+        }
+
+        camara = new Camera(video, {
+          onFrame: async () => {
+            if (!procesando && manos) {
+              procesando = true;
+
+              try {
+                await manos.send({ image: video });
+              } finally {
+                procesando = false;
+              }
+            }
+          },
+          width: 1280,
+          height: 720
+        });
+
+        camara.start();
+        estado.textContent = "Cámara trasera activada";
+      } catch (error) {
+        console.error(error);
+        estado.textContent =
+          "No se pudo activar la cámara trasera: " + error.message;
+
+        await detenerCamara();
+      }
+    }
+
+    async function detenerCamara() {
+      if (camara) {
+        camara.stop();
+        camara = null;
+      }
+
+      if (video.srcObject) {
+        video.srcObject.getTracks().forEach(track => track.stop());
+        video.srcObject = null;
+      }
+
+      agarrando = false;
+      tiempoBorrar = null;
+      estado.textContent = "Cámara apagada";
+    }
+
+    document.getElementById("activar").addEventListener(
+      "click", activarCamara
+    );
+
+    document.getElementById("detener").addEventListener(
+      "click", detenerCamara
+    );
+
+    document.getElementById("crear").addEventListener(
+      "click", crearBloque
+    );
+
+    document.getElementById("agrandar").addEventListener("click", () => {
+      if (seleccionado) {
+        seleccionado.tamano += 15;
+        dibujarBloques();
+      } else {
+        estado.textContent = "Primero selecciona un bloque";
+      }
+    });
+
+    document.getElementById("reducir").addEventListener("click", () => {
+      if (seleccionado) {
+        seleccionado.tamano = Math.max(
+          30, seleccionado.tamano - 15
+        );
+        dibujarBloques();
+      } else {
+        estado.textContent = "Primero selecciona un bloque";
+      }
+    });
+
+    window.addEventListener("resize", ajustarCanvas);
+  </script>
 
 </body>
 </html>
