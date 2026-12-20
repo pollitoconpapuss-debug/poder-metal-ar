@@ -2,158 +2,150 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#061525">
 
-<title>Poder Mental AR</title>
+    <title>PODER MENTAL AR</title>
 
-<style>
-* {
-  box-sizing: border-box;
-}
+    <style>
+        * {
+            box-sizing: border-box;
+        }
 
-body {
-  margin: 0;
-  background: #06111e;
-  color: white;
-  font-family: Arial, sans-serif;
-  text-align: center;
-}
+        body {
+            margin: 0;
+            padding: 20px;
+            min-height: 100vh;
+            background: #061525;
+            color: #00eaff;
+            font-family: Arial, sans-serif;
+            text-align: center;
+        }
 
-header {
-  padding: 25px 12px;
-}
+        h1 {
+            margin: 15px 0;
+            letter-spacing: 3px;
+            text-shadow: 0 0 15px #00eaff;
+        }
 
-h1 {
-  color: #43eaff;
-  text-shadow: 0 0 15px #00bfff;
-}
+        p {
+            color: #a5dce5;
+        }
 
-p {
-  color: #a9c6d9;
-}
+        .contenedor {
+            width: 100%;
+            max-width: 850px;
+            margin: 20px auto;
+            overflow: hidden;
+            border: 2px solid #00eaff;
+            border-radius: 15px;
+            box-shadow: 0 0 25px #007c99;
+            background: #000;
+        }
 
-button {
-  background: #087fae;
-  color: white;
-  border: 1px solid #4ceaff;
-  padding: 13px 22px;
-  border-radius: 10px;
-  font-size: 16px;
-  font-weight: bold;
-  margin: 8px;
-  cursor: pointer;
-}
+        video {
+            display: block;
+            width: 100%;
+            height: auto;
+            transform: scaleX(1);
+        }
 
-button:disabled {
-  opacity: 0.5;
-}
+        .controles {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin: 20px;
+        }
 
-.contenedor {
-  width: 94%;
-  max-width: 850px;
-  margin: 15px auto;
-  border: 2px solid #16c9ed;
-  border-radius: 16px;
-  overflow: hidden;
-  background: #020914;
-  box-shadow: 0 0 25px #00cfff44;
-}
+        button {
+            padding: 14px 25px;
+            border: 1px solid #00eaff;
+            border-radius: 10px;
+            background: #082d50;
+            color: white;
+            font-size: 16px;
+            cursor: pointer;
+            box-shadow: 0 0 12px #007c99;
+        }
 
-video {
-  width: 100%;
-  display: block;
-  transform: scaleX(-1);
-}
+        button:active {
+            background: #006b80;
+        }
 
-#estado {
-  padding: 15px;
-  color: #50eaff;
-  min-height: 45px;
-}
-
-</style>
+        #estado {
+            color: #8ffaff;
+            margin-top: 15px;
+        }
+    </style>
 </head>
 
 <body>
 
-<header>
-  <h1>✦ PODER MENTAL AR ✦</h1>
-  <p>Tu habitación será nuestro nuevo mundo virtual.</p>
-</header>
+    <h1>PODER MENTAL AR</h1>
 
-<button id="activar">Activar cámara</button>
-<button id="detener" disabled>Detener cámara</button>
+    <p>Controla tu espacio con tus manos</p>
 
-<div class="contenedor">
-  <video id="camara" autoplay playsinline muted></video>
-</div>
+    <div class="contenedor">
+        <video id="camara" autoplay playsinline muted></video>
+    </div>
 
-<div id="estado">
-  Esperando para activar la cámara...
-</div>
+    <div class="controles">
+        <button id="activar">Activar cámara</button>
+        <button id="detener">Detener cámara</button>
+    </div>
 
-<script>
+    <p id="estado">Cámara apagada</p>
 
-const video = document.getElementById("camara");
-const activar = document.getElementById("activar");
-const detener = document.getElementById("detener");
-const estado = document.getElementById("estado");
+    <script>
+        const video = document.getElementById("camara");
+        const estado = document.getElementById("estado");
+        const activar = document.getElementById("activar");
+        const detener = document.getElementById("detener");
 
-let flujo = null;
+        let flujo = null;
 
-activar.addEventListener("click", async () => {
+        async function iniciarCamara() {
+            try {
+                if (flujo) {
+                    flujo.getTracks().forEach(track => track.stop());
+                }
 
-  try {
+                flujo = await navigator.mediaDevices.getUserMedia({
+                    audio: false,
+                    video: {
+                        facingMode: { ideal: "environment" },
+                        width: { ideal: 1280 },
+                        height: { ideal: 720 }
+                    }
+                });
 
-    estado.textContent = "Solicitando acceso a la cámara...";
+                video.srcObject = flujo;
+                await video.play();
 
-    flujo = await navigator.mediaDevices.getUserMedia({
-      audio: false,
-      video: {
-        facingMode: { ideal: "environment" },
-        width: { ideal: 1280 },
-        height: { ideal: 720 }
-      }
-    });
+                estado.textContent = "Cámara activada correctamente";
+            } catch (error) {
+                console.error(error);
 
-    video.srcObject = flujo;
+                estado.textContent =
+                    "No se pudo activar la cámara. Revisa los permisos.";
+            }
+        }
 
-    await video.play();
+        function detenerCamara() {
+            if (flujo) {
+                flujo.getTracks().forEach(track => track.stop());
+                flujo = null;
+            }
 
-    activar.disabled = true;
-    detener.disabled = false;
+            video.srcObject = null;
+            estado.textContent = "Cámara apagada";
+        }
 
-    estado.textContent = "¡Cámara activada! Tu habitación está lista.";
-
-  } catch (error) {
-
-    console.error(error);
-
-    estado.textContent =
-      "No se pudo activar la cámara. Revisa los permisos del navegador.";
-
-  }
-
-});
-
-detener.addEventListener("click", () => {
-
-  if (flujo) {
-    flujo.getTracks().forEach(pista => pista.stop());
-    flujo = null;
-  }
-
-  video.srcObject = null;
-
-  activar.disabled = false;
-  detener.disabled = true;
-
-  estado.textContent = "Cámara detenida.";
-
-});
-
-</script>
+        activar.addEventListener("click", iniciarCamara);
+        detener.addEventListener("click", detenerCamara);
+    </script>
 
 </body>
 </html>
