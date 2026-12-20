@@ -1,0 +1,159 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Poder Mental AR</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #06111e;
+  color: white;
+  font-family: Arial, sans-serif;
+  text-align: center;
+}
+
+header {
+  padding: 25px 12px;
+}
+
+h1 {
+  color: #43eaff;
+  text-shadow: 0 0 15px #00bfff;
+}
+
+p {
+  color: #a9c6d9;
+}
+
+button {
+  background: #087fae;
+  color: white;
+  border: 1px solid #4ceaff;
+  padding: 13px 22px;
+  border-radius: 10px;
+  font-size: 16px;
+  font-weight: bold;
+  margin: 8px;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.5;
+}
+
+.contenedor {
+  width: 94%;
+  max-width: 850px;
+  margin: 15px auto;
+  border: 2px solid #16c9ed;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #020914;
+  box-shadow: 0 0 25px #00cfff44;
+}
+
+video {
+  width: 100%;
+  display: block;
+  transform: scaleX(-1);
+}
+
+#estado {
+  padding: 15px;
+  color: #50eaff;
+  min-height: 45px;
+}
+
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>✦ PODER MENTAL AR ✦</h1>
+  <p>Tu habitación será nuestro nuevo mundo virtual.</p>
+</header>
+
+<button id="activar">Activar cámara</button>
+<button id="detener" disabled>Detener cámara</button>
+
+<div class="contenedor">
+  <video id="camara" autoplay playsinline muted></video>
+</div>
+
+<div id="estado">
+  Esperando para activar la cámara...
+</div>
+
+<script>
+
+const video = document.getElementById("camara");
+const activar = document.getElementById("activar");
+const detener = document.getElementById("detener");
+const estado = document.getElementById("estado");
+
+let flujo = null;
+
+activar.addEventListener("click", async () => {
+
+  try {
+
+    estado.textContent = "Solicitando acceso a la cámara...";
+
+    flujo = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: {
+        facingMode: { ideal: "environment" },
+        width: { ideal: 1280 },
+        height: { ideal: 720 }
+      }
+    });
+
+    video.srcObject = flujo;
+
+    await video.play();
+
+    activar.disabled = true;
+    detener.disabled = false;
+
+    estado.textContent = "¡Cámara activada! Tu habitación está lista.";
+
+  } catch (error) {
+
+    console.error(error);
+
+    estado.textContent =
+      "No se pudo activar la cámara. Revisa los permisos del navegador.";
+
+  }
+
+});
+
+detener.addEventListener("click", () => {
+
+  if (flujo) {
+    flujo.getTracks().forEach(pista => pista.stop());
+    flujo = null;
+  }
+
+  video.srcObject = null;
+
+  activar.disabled = false;
+  detener.disabled = true;
+
+  estado.textContent = "Cámara detenida.";
+
+});
+
+</script>
+
+</body>
+</html>
