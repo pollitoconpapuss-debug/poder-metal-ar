@@ -4,6 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#07111e">
 <title>PoderMetalAr</title>
 
 <style>
@@ -13,61 +14,92 @@
 
 body {
   margin: 0;
-  background: #020811;
-  color: #dffaff;
+  background: #07111e;
+  color: #e7faff;
   font-family: Arial, sans-serif;
-  text-align: center;
 }
 
 header {
-  padding: 18px 8px;
-  background: #061b2b;
-  border-bottom: 2px solid #00eaff;
+  text-align: center;
+  padding: 23px 12px;
+  background: linear-gradient(135deg,#101e32,#092b40);
+  border-bottom: 1px solid #00dfff;
 }
 
 h1 {
   margin: 0;
   color: #00eaff;
   letter-spacing: 3px;
-  text-shadow: 0 0 15px #00cfff;
+  text-shadow: 0 0 15px #00bfff;
 }
 
 header p {
+  margin-bottom: 0;
+  color: #9dbbc9;
   font-size: 12px;
-  color: #9deefa;
+  letter-spacing: 2px;
+}
+
+.panel {
+  width: 96%;
+  max-width: 950px;
+  margin: 15px auto;
+  padding: 12px;
+  background: #101d2c;
+  border: 1px solid #203d53;
+  border-radius: 14px;
 }
 
 .controls {
   display: flex;
-  flex-wrap: wrap;
   justify-content: center;
+  flex-wrap: wrap;
   gap: 9px;
-  padding: 14px 8px;
 }
 
 button {
-  background: #062c43;
-  border: 1px solid #00dfff;
-  border-radius: 9px;
-  color: white;
   padding: 12px 15px;
-  font-size: 14px;
+  background: #142b40;
+  color: #e8fbff;
+  border: 1px solid #1689a9;
+  border-radius: 9px;
+  font-size: 13px;
+  cursor: pointer;
 }
 
 button:active {
-  background: #08718c;
+  background: #075c78;
+}
+
+button.active {
+  background: #075c78;
+  border-color: #00eaff;
+}
+
+.camera-choice {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.camera-choice span {
+  font-size: 12px;
+  color: #9dbbc9;
 }
 
 .scene {
+  position: relative;
   width: 96%;
   max-width: 950px;
-  margin: auto;
-  position: relative;
+  margin: 15px auto;
   overflow: hidden;
+  border: 2px solid #00c9e9;
+  border-radius: 14px;
   background: #000;
-  border: 2px solid #00dfff;
-  border-radius: 13px;
-  box-shadow: 0 0 22px #007caa;
+  box-shadow: 0 0 22px #006a8b;
 }
 
 video {
@@ -85,18 +117,34 @@ canvas {
   pointer-events: none;
 }
 
-#status {
+.status {
+  width: 96%;
+  max-width: 950px;
+  margin: 10px auto;
+  padding: 13px;
+  text-align: center;
   color: #00eaff;
-  padding: 13px 8px;
-  font-size: 14px;
-  min-height: 42px;
+  background: #101d2c;
+  border-radius: 10px;
+  font-size: 13px;
 }
 
-.help {
-  padding: 10px 16px 25px;
-  color: #b9e9f1;
+.instructions {
+  width: 96%;
+  max-width: 950px;
+  margin: 12px auto 25px;
+  padding: 16px;
+  background: #101d2c;
+  border: 1px solid #203d53;
+  border-radius: 12px;
+  color: #b5d0dc;
   font-size: 13px;
-  line-height: 1.7;
+  line-height: 1.8;
+}
+
+.instructions h3 {
+  color: #00eaff;
+  margin-top: 0;
 }
 </style>
 </head>
@@ -105,86 +153,132 @@ canvas {
 
 <header>
   <h1>PoderMetalAr</h1>
-  <p>CONTROL HOLOGRÁFICO CON LAS MANOS</p>
+  <p>HOLOGRAPHIC HAND CONTROL SYSTEM</p>
 </header>
 
-<div class="controls">
-  <button id="start">Activar cámara</button>
-  <button id="stop">Apagar cámara</button>
+<div class="panel">
+  <div class="controls">
+    <button id="start">Activar cámara</button>
+    <button id="stop">Apagar cámara</button>
+    <button id="create">Crear bloque</button>
+    <button id="bigger">Agrandar</button>
+    <button id="smaller">Reducir</button>
+  </div>
+
+  <div class="camera-choice">
+    <span>Cámara seleccionada:</span>
+    <button id="front">Delantera</button>
+    <button id="rear" class="active">Trasera</button>
+  </div>
 </div>
 
 <div class="scene">
   <video id="video" autoplay muted playsinline></video>
-  <canvas id="screen"></canvas>
+  <canvas id="canvas"></canvas>
 </div>
 
-<div id="status">Sistema preparado</div>
+<div class="status" id="status">
+  Sistema preparado
+</div>
 
-<div class="help">
-  <b>GESTOS:</b><br>
-  Abre la mano para mostrar el menú.<br>
-  Junta pulgar e índice para seleccionar.<br>
-  Pellizca una figura para moverla.<br>
-  Usa las dos manos para cambiar su tamaño.<br>
-  Mantén la mano abierta sobre el menú para cambiar de figura.
+<div class="instructions">
+  <h3>CONTROLES GESTUALES</h3>
+  • Abre la palma para mostrar u ocultar el menú.<br>
+  • Retira la mano: el menú permanece visible.<br>
+  • Pellizca una opción para seleccionarla.<br>
+  • Pellizca una figura para agarrarla y moverla.<br>
+  • Utiliza dos manos para cambiar su tamaño y rotación.
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
 
 <script>
 const video = document.getElementById("video");
-const canvas = document.getElementById("screen");
+const canvas = document.getElementById("canvas");
 const ctx = canvas.getContext("2d");
-const statusText = document.getElementById("status");
+const statusBox = document.getElementById("status");
 
+let detector = null;
 let stream = null;
-let handsDetector = null;
-let animationId = null;
+let frameId = null;
 let processing = false;
+let cameraMode = "environment";
 
 let objects = [];
 let selected = null;
-let menuVisible = false;
-let menuCenter = { x: 0, y: 0 };
-let menuHand = null;
-let pinchStart = false;
-let previousPinch = null;
-let previousScaleDistance = null;
-let lastMenuAction = 0;
-let lastGesture = "";
 
+let menuVisible = false;
+let menuCenter = {x: 0, y: 0};
+let previousOpenPalm = false;
+let menuCooldown = 0;
+
+let dragging = false;
+let dragOffset = {x: 0, y: 0};
+
+let scaleStart = null;
 let nextId = 1;
 
 const menuItems = [
-  { name: "CUBO", action: "cube", symbol: "□" },
-  { name: "ESFERA", action: "sphere", symbol: "◉" },
-  { name: "PIRÁMIDE", action: "pyramid", symbol: "△" },
-  { name: "ELIMINAR", action: "delete", symbol: "×" },
-  { name: "CERRAR", action: "close", symbol: "○" }
+  {name:"CUBO", icon:"□", action:"cube"},
+  {name:"ESFERA", icon:"●", action:"sphere"},
+  {name:"PIRÁMIDE", icon:"△", action:"pyramid"},
+  {name:"ELIMINAR", icon:"×", action:"delete"},
+  {name:"CERRAR", icon:"○", action:"close"}
 ];
 
-function resizeCanvas() {
-  const rect = video.getBoundingClientRect();
-
-  if (!rect.width || !rect.height) return;
-
-  canvas.width = video.videoWidth || 640;
-  canvas.height = video.videoHeight || 480;
-
-  draw();
+function status(message) {
+  statusBox.textContent = message;
 }
 
-function setStatus(message) {
-  statusText.textContent = message;
+function point(landmark) {
+  return {
+    x: landmark.x * canvas.width,
+    y: landmark.y * canvas.height
+  };
+}
+
+function distance(a,b) {
+  return Math.hypot(a.x-b.x,a.y-b.y);
+}
+
+function resizeCanvas() {
+  if (!video.videoWidth) return;
+
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+  render();
+}
+
+function isFingerUp(hand, tip, joint) {
+  return hand[tip].y < hand[joint].y;
+}
+
+function isOpenPalm(hand) {
+  let count = 0;
+
+  if (isFingerUp(hand,8,6)) count++;
+  if (isFingerUp(hand,12,10)) count++;
+  if (isFingerUp(hand,16,14)) count++;
+  if (isFingerUp(hand,20,18)) count++;
+
+  return count >= 4;
+}
+
+function isPinching(hand) {
+  return distance(hand[4],hand[8]) < 0.055;
+}
+
+function fingerPoint(hand) {
+  return point(hand[8]);
 }
 
 function createObject(type) {
   const obj = {
     id: nextId++,
     type,
-    x: canvas.width / 2,
-    y: canvas.height / 2,
-    size: Math.min(canvas.width, canvas.height) * 0.13,
+    x: canvas.width * 0.5,
+    y: canvas.height * 0.5,
+    size: Math.min(canvas.width,canvas.height) * 0.15,
     rotation: 0,
     color: "#00eaff"
   };
@@ -192,43 +286,43 @@ function createObject(type) {
   objects.push(obj);
   selected = obj;
 
-  setStatus("Figura " + type + " creada");
-  draw();
+  status("Figura " + type + " creada");
+  render();
 }
 
-function deleteSelected() {
+function deleteObject() {
   if (!selected) {
-    setStatus("No hay ninguna figura seleccionada");
+    status("No hay figura seleccionada");
     return;
   }
 
-  objects = objects.filter(o => o !== selected);
+  objects = objects.filter(obj => obj !== selected);
   selected = null;
+  dragging = false;
 
-  setStatus("Figura eliminada");
-  draw();
+  status("Figura eliminada");
+  render();
 }
 
 function drawCube(obj) {
   const s = obj.size / 2;
   const a = obj.rotation;
 
-  const points = [
-    [-s,-s,-s], [s,-s,-s], [s,s,-s], [-s,s,-s],
-    [-s,-s,s], [s,-s,s], [s,s,s], [-s,s,s]
+  const vertices = [
+    [-s,-s,-s],[s,-s,-s],
+    [s,s,-s],[-s,s,-s],
+    [-s,-s,s],[s,-s,s],
+    [s,s,s],[-s,s,s]
   ];
 
-  const projected = points.map(p => {
-    let x = p[0] * Math.cos(a) - p[2] * Math.sin(a);
-    let z = p[0] * Math.sin(a) + p[2] * Math.cos(a);
-
-    let y = p[1];
-
-    const perspective = 3 / (3 + z / s);
+  const projected = vertices.map(v => {
+    const x = v[0] * Math.cos(a) - v[2] * Math.sin(a);
+    const z = v[0] * Math.sin(a) + v[2] * Math.cos(a);
+    const factor = 3 / (3 + z / s);
 
     return {
-      x: obj.x + x * perspective,
-      y: obj.y + y * perspective
+      x: obj.x + x * factor,
+      y: obj.y + v[1] * factor
     };
   });
 
@@ -238,48 +332,10 @@ function drawCube(obj) {
     [0,4],[1,5],[2,6],[3,7]
   ];
 
-  edges.forEach(edge => {
+  edges.forEach(e => {
     ctx.beginPath();
-    ctx.moveTo(projected[edge[0]].x, projected[edge[0]].y);
-    ctx.lineTo(projected[edge[1]].x, projected[edge[1]].y);
-    ctx.stroke();
-  });
-}
-
-function drawPyramid(obj) {
-  const s = obj.size / 2;
-  const a = obj.rotation;
-
-  const base = [
-    [-s,s], [s,s], [s,-s], [-s,-s]
-  ];
-
-  const top = { x: 0, y: -s * 1.4 };
-
-  const points = base.map(p => {
-    const x = p[0] * Math.cos(a) - p[1] * Math.sin(a);
-    const y = p[0] * Math.sin(a) + p[1] * Math.cos(a);
-
-    return { x: obj.x + x, y: obj.y + y };
-  });
-
-  const peak = {
-    x: obj.x + top.x,
-    y: obj.y + top.y
-  };
-
-  ctx.beginPath();
-  ctx.moveTo(points[0].x, points[0].y);
-
-  points.forEach(p => ctx.lineTo(p.x, p.y));
-
-  ctx.closePath();
-  ctx.stroke();
-
-  points.forEach(p => {
-    ctx.beginPath();
-    ctx.moveTo(peak.x, peak.y);
-    ctx.lineTo(p.x, p.y);
+    ctx.moveTo(projected[e[0]].x,projected[e[0]].y);
+    ctx.lineTo(projected[e[1]].x,projected[e[1]].y);
     ctx.stroke();
   });
 }
@@ -288,32 +344,54 @@ function drawSphere(obj) {
   const r = obj.size / 2;
 
   ctx.beginPath();
-  ctx.arc(obj.x, obj.y, r, 0, Math.PI * 2);
+  ctx.arc(obj.x,obj.y,r,0,Math.PI*2);
   ctx.stroke();
 
   ctx.beginPath();
   ctx.ellipse(
-    obj.x,
-    obj.y,
-    r,
-    r * 0.35,
-    obj.rotation,
-    0,
-    Math.PI * 2
+    obj.x,obj.y,r,r*0.35,obj.rotation,0,Math.PI*2
   );
   ctx.stroke();
 
   ctx.beginPath();
   ctx.ellipse(
-    obj.x,
-    obj.y,
-    r * 0.35,
-    r,
-    obj.rotation,
-    0,
-    Math.PI * 2
+    obj.x,obj.y,r*0.35,r,obj.rotation,0,Math.PI*2
   );
   ctx.stroke();
+}
+
+function drawPyramid(obj) {
+  const s = obj.size / 2;
+  const a = obj.rotation;
+
+  const base = [
+    [-s,s],[s,s],[s,-s],[-s,-s]
+  ];
+
+  const points = base.map(v => ({
+    x: obj.x + v[0]*Math.cos(a)-v[1]*Math.sin(a),
+    y: obj.y + v[0]*Math.sin(a)+v[1]*Math.cos(a)
+  }));
+
+  const peak = {
+    x: obj.x,
+    y: obj.y-s*1.4
+  };
+
+  ctx.beginPath();
+  ctx.moveTo(points[0].x,points[0].y);
+
+  points.forEach(p => ctx.lineTo(p.x,p.y));
+
+  ctx.closePath();
+  ctx.stroke();
+
+  points.forEach(p => {
+    ctx.beginPath();
+    ctx.moveTo(peak.x,peak.y);
+    ctx.lineTo(p.x,p.y);
+    ctx.stroke();
+  });
 }
 
 function drawObjects() {
@@ -321,22 +399,22 @@ function drawObjects() {
     ctx.save();
 
     ctx.strokeStyle = obj.color;
-    ctx.lineWidth = 2.5;
+    ctx.lineWidth = 3;
     ctx.shadowColor = obj.color;
-    ctx.shadowBlur = 18;
+    ctx.shadowBlur = 20;
 
     if (obj.type === "cube") drawCube(obj);
     if (obj.type === "sphere") drawSphere(obj);
     if (obj.type === "pyramid") drawPyramid(obj);
 
-    if (obj === selected) {
+    if (selected === obj) {
+      ctx.setLineDash([7,5]);
       ctx.strokeStyle = "#ffffff";
-      ctx.setLineDash([5, 5]);
       ctx.strokeRect(
-        obj.x - obj.size * 0.65,
-        obj.y - obj.size * 0.65,
-        obj.size * 1.3,
-        obj.size * 1.3
+        obj.x-obj.size*0.7,
+        obj.y-obj.size*0.7,
+        obj.size*1.4,
+        obj.size*1.4
       );
     }
 
@@ -354,125 +432,59 @@ function drawMenu() {
   ctx.save();
 
   ctx.shadowColor = "#00eaff";
-  ctx.shadowBlur = 16;
+  ctx.shadowBlur = 18;
 
   ctx.beginPath();
-  ctx.arc(cx, cy, 48, 0, Math.PI * 2);
-  ctx.fillStyle = "rgba(0, 30, 50, 0.85)";
+  ctx.arc(cx,cy,43,0,Math.PI*2);
+  ctx.fillStyle = "rgba(0,30,50,0.95)";
   ctx.fill();
   ctx.strokeStyle = "#00eaff";
   ctx.lineWidth = 2;
   ctx.stroke();
 
-  ctx.fillStyle = "#aaffff";
+  ctx.fillStyle = "#ffffff";
   ctx.textAlign = "center";
   ctx.font = "bold 11px Arial";
-  ctx.fillText("PODER", cx, cy - 4);
-  ctx.fillText("MENU", cx, cy + 10);
+  ctx.fillText("PODER",cx,cy-3);
+  ctx.fillText("MENU",cx,cy+11);
 
-  menuItems.forEach((item, i) => {
-    const angle = -Math.PI / 2 +
-      i * (Math.PI * 2 / menuItems.length);
-
-    const x = cx + Math.cos(angle) * radius;
-    const y = cy + Math.sin(angle) * radius;
+  menuItems.forEach((item,i) => {
+    const angle = -Math.PI/2+i*Math.PI*2/menuItems.length;
+    const x = cx+Math.cos(angle)*radius;
+    const y = cy+Math.sin(angle)*radius;
 
     ctx.beginPath();
-    ctx.arc(x, y, 31, 0, Math.PI * 2);
-
-    ctx.fillStyle = "rgba(0, 70, 100, 0.85)";
+    ctx.arc(x,y,29,0,Math.PI*2);
+    ctx.fillStyle = "rgba(0,65,90,0.96)";
     ctx.fill();
-
     ctx.strokeStyle = "#00eaff";
-    ctx.lineWidth = 2;
     ctx.stroke();
 
     ctx.fillStyle = "#ffffff";
     ctx.font = "bold 20px Arial";
-    ctx.fillText(item.symbol, x, y + 7);
+    ctx.fillText(item.icon,x,y+7);
 
     ctx.font = "9px Arial";
-    ctx.fillText(item.name, x, y + 44);
+    ctx.fillText(item.name,x,y+43);
   });
 
   ctx.restore();
 }
 
-function drawHands(landmarks) {
-  if (!landmarks) return;
-
-  landmarks.forEach(hand => {
-    const p = hand[8];
-
-    const x = p.x * canvas.width;
-    const y = p.y * canvas.height;
-
-    ctx.beginPath();
-    ctx.arc(x, y, 7, 0, Math.PI * 2);
-    ctx.fillStyle = "#ffffff";
-    ctx.shadowColor = "#00eaff";
-    ctx.shadowBlur = 15;
-    ctx.fill();
-  });
-}
-
-function draw() {
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-
+function render() {
+  ctx.clearRect(0,0,canvas.width,canvas.height);
   drawObjects();
   drawMenu();
 }
 
-function distance(a, b) {
-  return Math.hypot(a.x - b.x, a.y - b.y);
-}
-
-function pinch(hand) {
-  return distance(hand[4], hand[8]) < 0.055;
-}
-
-function isOpenPalm(hand) {
-  const fingers = [
-    [8,6],
-    [12,10],
-    [16,14],
-    [20,18]
-  ];
-
-  let count = 0;
-
-  fingers.forEach(([tip, joint]) => {
-    if (hand[tip].y < hand[joint].y) count++;
-  });
-
-  return count >= 4;
-}
-
-function handPoint(hand) {
-  return {
-    x: hand[8].x * canvas.width,
-    y: hand[8].y * canvas.height
-  };
-}
-
-function palmPoint(hand) {
-  return {
-    x: hand[9].x * canvas.width,
-    y: hand[9].y * canvas.height
-  };
-}
-
-function nearestObject(point) {
+function nearestObject(p) {
   let best = null;
   let bestDistance = Infinity;
 
   objects.forEach(obj => {
-    const d = Math.hypot(
-      obj.x - point.x,
-      obj.y - point.y
-    );
+    const d = distance(p,obj);
 
-    if (d < obj.size * 0.85 && d < bestDistance) {
+    if (d < obj.size*0.8 && d < bestDistance) {
       best = obj;
       bestDistance = d;
     }
@@ -481,17 +493,16 @@ function nearestObject(point) {
   return best;
 }
 
-function selectMenuOption(point) {
+function menuOptionAt(p) {
   const radius = 105;
 
-  for (let i = 0; i < menuItems.length; i++) {
-    const angle = -Math.PI / 2 +
-      i * (Math.PI * 2 / menuItems.length);
+  for (let i=0;i<menuItems.length;i++) {
+    const angle = -Math.PI/2+i*Math.PI*2/menuItems.length;
 
-    const x = menuCenter.x + Math.cos(angle) * radius;
-    const y = menuCenter.y + Math.sin(angle) * radius;
+    const x = menuCenter.x+Math.cos(angle)*radius;
+    const y = menuCenter.y+Math.sin(angle)*radius;
 
-    if (Math.hypot(point.x - x, point.y - y) < 38) {
+    if (distance(p,{x,y}) < 39) {
       return menuItems[i];
     }
   }
@@ -499,240 +510,285 @@ function selectMenuOption(point) {
   return null;
 }
 
-function executeMenu(item) {
+function runMenu(item) {
   if (!item) return;
 
   if (item.action === "cube") createObject("cube");
   if (item.action === "sphere") createObject("sphere");
   if (item.action === "pyramid") createObject("pyramid");
-  if (item.action === "delete") deleteSelected();
+  if (item.action === "delete") deleteObject();
 
   if (item.action === "close") {
     menuVisible = false;
-    setStatus("Menú cerrado");
+    status("Menú cerrado");
   }
 }
 
 function processResults(results) {
-  const allHands = results.multiHandLandmarks || [];
+  const hands = results.multiHandLandmarks || [];
 
-  if (allHands.length === 0) {
-    menuVisible = false;
-    selected = null;
-    pinchStart = false;
-    previousPinch = null;
-    previousScaleDistance = null;
-    draw();
-    setStatus("Muestra tus manos frente a la cámara");
+  if (!hands.length) {
+    previousOpenPalm = false;
+    dragging = false;
+    scaleStart = null;
+    render();
     return;
   }
 
-  const openHand = allHands.find(isOpenPalm);
-  const pinchHands = allHands.filter(pinch);
+  const openHand = hands.find(isOpenPalm);
 
-  // MANO ABIERTA: mostrar menú
-  if (openHand) {
-    const palm = palmPoint(openHand);
+  // MENÚ: alternar una vez por gesto de palma
+  if (openHand && !previousOpenPalm &&
+      Date.now()-menuCooldown > 700) {
 
-    menuCenter.x = palm.x;
-    menuCenter.y = palm.y;
-    menuVisible = true;
+    menuVisible = !menuVisible;
 
-    const menuPinch = pinch(openHand);
-
-    if (menuPinch && Date.now() - lastMenuAction > 650) {
-      const point = handPoint(openHand);
-      const item = selectMenuOption(point);
-
-      if (item) {
-        executeMenu(item);
-        lastMenuAction = Date.now();
-      }
+    if (menuVisible) {
+      const palm = point(openHand[9]);
+      menuCenter = {x:palm.x,y:palm.y};
+      status("Menú holográfico abierto");
+    } else {
+      status("Menú holográfico cerrado");
     }
-  } else {
-    menuVisible = false;
+
+    menuCooldown = Date.now();
   }
 
-  // MANO QUE PELLIZCA: agarrar y mover
-  const movingHand = allHands.find(hand => {
-    return pinch(hand) && hand !== openHand;
-  });
+  previousOpenPalm = !!openHand;
+
+  // SELECCIÓN DEL MENÚ
+  // Se permite pellizcar aunque la mano ya no sea una palma abierta.
+  if (menuVisible) {
+    const menuHand = hands.find(hand =>
+      isPinching(hand) &&
+      isFingerUp(hand,12,10) &&
+      isFingerUp(hand,16,14) &&
+      isFingerUp(hand,20,18)
+    );
+
+    if (menuHand) {
+      const option = menuOptionAt(fingerPoint(menuHand));
+
+      if (option && Date.now()-menuCooldown > 650) {
+        runMenu(option);
+        menuCooldown = Date.now();
+      }
+    }
+
+    render();
+    return;
+  }
+
+  // DOS MANOS: ESCALA Y ROTACIÓN
+  const pinchingHands = hands.filter(isPinching);
+
+  if (pinchingHands.length >= 2 && selected) {
+    const p1 = fingerPoint(pinchingHands[0]);
+    const p2 = fingerPoint(pinchingHands[1]);
+
+    const d = distance(p1,p2);
+    const angle = Math.atan2(p2.y-p1.y,p2.x-p1.x);
+
+    if (!scaleStart) {
+      scaleStart = {
+        distance:d,
+        size:selected.size,
+        angle,
+        rotation:selected.rotation
+      };
+    } else {
+      selected.size = Math.max(
+        35,
+        Math.min(400,
+          scaleStart.size*d/Math.max(scaleStart.distance,1)
+        )
+      );
+
+      selected.rotation =
+        scaleStart.rotation + angle-scaleStart.angle;
+    }
+
+    dragging = false;
+    status("Manipulando figura con dos manos");
+    render();
+    return;
+  }
+
+  scaleStart = null;
+
+  // UNA MANO: AGARRAR Y MOVER
+  const movingHand = pinchingHands[0];
 
   if (movingHand) {
-    const point = handPoint(movingHand);
+    const p = fingerPoint(movingHand);
 
-    if (!pinchStart) {
-      const found = nearestObject(point);
+    if (!dragging) {
+      const found = nearestObject(p);
 
       if (found) {
         selected = found;
-        pinchStart = true;
-        previousPinch = point;
-        setStatus("Figura agarrada");
+        dragging = true;
+
+        dragOffset = {
+          x: selected.x-p.x,
+          y: selected.y-p.y
+        };
+
+        status("Figura agarrada");
+      } else {
+        status("Acerca el pellizco a una figura");
       }
     } else if (selected) {
-      selected.x += point.x - previousPinch.x;
-      selected.y += point.y - previousPinch.y;
-      previousPinch = point;
-      setStatus("Moviendo holograma");
+      selected.x = p.x+dragOffset.x;
+      selected.y = p.y+dragOffset.y;
+      status("Moviendo holograma");
     }
-  } else if (!pinchHands.length) {
-    pinchStart = false;
-    previousPinch = null;
-  }
-
-  // DOS MANOS: cambiar tamaño
-  if (pinchHands.length >= 2 && selected) {
-    const p1 = handPoint(pinchHands[0]);
-    const p2 = handPoint(pinchHands[1]);
-
-    const currentDistance = distance(p1, p2);
-
-    if (previousScaleDistance !== null) {
-      const change = currentDistance - previousScaleDistance;
-
-      selected.size = Math.max(
-        35,
-        Math.min(350, selected.size + change)
-      );
-
-      setStatus("Cambiando tamaño del holograma");
-    }
-
-    previousScaleDistance = currentDistance;
   } else {
-    previousScaleDistance = null;
+    if (dragging) status("Figura soltada");
+    dragging = false;
   }
 
-  draw();
+  render();
 }
 
 async function startCamera() {
   try {
     await stopCamera();
 
-    setStatus("Buscando cámara trasera...");
+    status("Activando cámara...");
 
-    if (!navigator.mediaDevices ||
-        !navigator.mediaDevices.getUserMedia) {
-      throw new Error("Necesitas abrir la página mediante HTTPS.");
-    }
+    const constraints = {
+      audio:false,
+      video:{
+        facingMode:{ideal:cameraMode},
+        width:{ideal:1280},
+        height:{ideal:720}
+      }
+    };
 
-    // Solicitar cámara trasera
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({
-        audio: false,
-        video: {
-          facingMode: { exact: "environment" },
-          width: { ideal: 1280 },
-          height: { ideal: 720 }
-        }
-      });
-    } catch (firstError) {
-      // Buscar cámaras traseras por su nombre
-      const devices =
-        await navigator.mediaDevices.enumerateDevices();
-
-      const cameras = devices.filter(
-        d => d.kind === "videoinput"
-      );
-
-      const rear = cameras.find(d =>
-        /back|rear|environment|trasera|posterior/i.test(d.label)
-      );
-
-      if (!rear) throw firstError;
-
-      stream = await navigator.mediaDevices.getUserMedia({
-        audio: false,
-        video: {
-          deviceId: { exact: rear.deviceId },
-          width: { ideal: 1280 },
-          height: { ideal: 720 }
-        }
-      });
-    }
+    stream = await navigator.mediaDevices.getUserMedia(constraints);
 
     video.srcObject = stream;
     await video.play();
 
     resizeCanvas();
 
-    if (!handsDetector) {
-      handsDetector = new Hands({
-        locateFile: file =>
-          "https://cdn.jsdelivr.net/npm/@mediapipe/hands/" + file
+    if (!detector) {
+      detector = new Hands({
+        locateFile:file =>
+          "https://cdn.jsdelivr.net/npm/@mediapipe/hands/"+file
       });
 
-      handsDetector.setOptions({
-        maxNumHands: 2,
-        modelComplexity: 1,
-        minDetectionConfidence: 0.7,
-        minTrackingConfidence: 0.7
+      detector.setOptions({
+        maxNumHands:2,
+        modelComplexity:1,
+        minDetectionConfidence:0.7,
+        minTrackingConfidence:0.7
       });
 
-      handsDetector.onResults(processResults);
+      detector.onResults(processResults);
     }
 
-    setStatus("Cámara activada. Muestra tus manos.");
-
-    async function frame() {
+    async function loop() {
       if (!stream) return;
 
       if (!processing) {
         processing = true;
 
         try {
-          await handsDetector.send({ image: video });
-        } catch (error) {
+          await detector.send({image:video});
+        } catch(error) {
           console.error(error);
         }
 
         processing = false;
       }
 
-      animationId = requestAnimationFrame(frame);
+      frameId = requestAnimationFrame(loop);
     }
 
-    frame();
+    loop();
 
-  } catch (error) {
+    status(
+      cameraMode === "environment"
+      ? "Cámara trasera activada"
+      : "Cámara delantera activada"
+    );
+
+  } catch(error) {
     console.error(error);
-    setStatus("Error de cámara: " + error.message);
+    status("No se pudo activar la cámara: "+error.message);
     await stopCamera();
   }
 }
 
 async function stopCamera() {
-  if (animationId) {
-    cancelAnimationFrame(animationId);
-    animationId = null;
+  if (frameId) {
+    cancelAnimationFrame(frameId);
+    frameId = null;
   }
 
   if (stream) {
-    stream.getTracks().forEach(track => track.stop());
+    stream.getTracks().forEach(track=>track.stop());
     stream = null;
   }
 
   video.srcObject = null;
-  menuVisible = false;
-  selected = null;
-  pinchStart = false;
-  previousPinch = null;
-  previousScaleDistance = null;
+  dragging = false;
+  scaleStart = null;
+  previousOpenPalm = false;
 
-  draw();
+  render();
 }
 
-document.getElementById("start").addEventListener(
-  "click", startCamera
-);
+document.getElementById("start").onclick = startCamera;
 
-document.getElementById("stop").addEventListener(
-  "click", stopCamera
-);
+document.getElementById("stop").onclick = async () => {
+  await stopCamera();
+  status("Cámara apagada");
+};
 
-window.addEventListener("resize", resizeCanvas);
+document.getElementById("create").onclick = () => {
+  createObject("cube");
+};
+
+document.getElementById("bigger").onclick = () => {
+  if (selected) {
+    selected.size = Math.min(400,selected.size+20);
+    render();
+  } else {
+    status("Selecciona una figura primero");
+  }
+};
+
+document.getElementById("smaller").onclick = () => {
+  if (selected) {
+    selected.size = Math.max(35,selected.size-20);
+    render();
+  } else {
+    status("Selecciona una figura primero");
+  }
+};
+
+document.getElementById("front").onclick = async () => {
+  cameraMode = "user";
+
+  document.getElementById("front").classList.add("active");
+  document.getElementById("rear").classList.remove("active");
+
+  if (stream) await startCamera();
+};
+
+document.getElementById("rear").onclick = async () => {
+  cameraMode = "environment";
+
+  document.getElementById("rear").classList.add("active");
+  document.getElementById("front").classList.remove("active");
+
+  if (stream) await startCamera();
+};
+
+window.addEventListener("resize",resizeCanvas);
 
 </script>
 </body>
