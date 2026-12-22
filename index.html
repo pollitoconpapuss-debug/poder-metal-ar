@@ -106,8 +106,6 @@ button:active {
   color: #c8eaff;
 }
 
-/* Botón flotante para volver a mostrar el panel */
-
 #showPanel {
   display: none;
   position: fixed;
@@ -147,8 +145,6 @@ button:active {
   text-align: center;
 }
 
-/* Distribución horizontal */
-
 body.horizontal .panel {
   top: 8px;
   left: 8px;
@@ -185,12 +181,9 @@ body.horizontal #showPanel {
   left: 8px;
 }
 
-/* Pantalla completa */
-
 :fullscreen .panel {
   top: 8px;
 }
-
 </style>
 </head>
 
@@ -220,9 +213,7 @@ body.horizontal #showPanel {
     <button id="delete">ELIMINAR</button>
 
     <button id="fullscreen">PANTALLA COMPLETA</button>
-
     <button id="orientation">ORIENTACIÓN: VERTICAL</button>
-
     <button id="hidePanel">OCULTAR MENÚ</button>
 
   </div>
@@ -248,6 +239,10 @@ crossorigin="anonymous"></script>
 
 import * as THREE from
 "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
+
+/* =====================================
+   VARIABLES
+===================================== */
 
 const video = document.getElementById("video");
 const trackingCanvas = document.getElementById("tracking");
@@ -276,6 +271,38 @@ let objectStartScale = 1;
 let objectStartRotation = 0;
 
 let orientationMode = "portrait";
+
+/* =====================================
+   COLORES DE HOLOGRAMAS
+===================================== */
+
+const hologramColors = [
+  {
+    name: "VERDE",
+    color: 0x75ff00,
+    emissive: 0x39a900
+  },
+  {
+    name: "AZUL",
+    color: 0x00d9ff,
+    emissive: 0x006b99
+  },
+  {
+    name: "ROJO",
+    color: 0xff3030,
+    emissive: 0x990000
+  },
+  {
+    name: "MORADO",
+    color: 0xb44dff,
+    emissive: 0x5b0099
+  },
+  {
+    name: "DORADO",
+    color: 0xffc400,
+    emissive: 0x996600
+  }
+];
 
 /* =====================================
    CONFIGURACIÓN 3D
@@ -355,7 +382,7 @@ window.addEventListener("orientationchange", () => {
 resize();
 
 /* =====================================
-   CONVERSIÓN DE COORDENADAS
+   COORDENADAS
 ===================================== */
 
 function screenToWorld(x, y) {
@@ -368,12 +395,12 @@ function screenToWorld(x, y) {
 
 }
 
-function worldToScreen(p) {
+function distance2D(a, b) {
 
-  return {
-    x: (p.x / ((width / height) * 5) + 1) * width / 2,
-    y: (1 - p.y / 5) * height / 2
-  };
+  return Math.hypot(
+    a.x - b.x,
+    a.y - b.y
+  );
 
 }
 
@@ -407,8 +434,8 @@ function createHologram(type, position) {
 
   const material = new THREE.MeshStandardMaterial({
 
-    color: 0x75ff00,
-    emissive: 0x39a900,
+    color: hologramColors[0].color,
+    emissive: hologramColors[0].emissive,
     emissiveIntensity: 1.5,
     metalness: 0.45,
     roughness: 0.25,
@@ -431,11 +458,9 @@ function createHologram(type, position) {
   const outline = new THREE.LineSegments(
     edges,
     new THREE.LineBasicMaterial({
-
       color: 0xc6ff66,
       transparent: true,
       opacity: 0.95
-
     })
   );
 
@@ -444,24 +469,21 @@ function createHologram(type, position) {
   const hit = new THREE.Mesh(
     new THREE.SphereGeometry(1.15, 12, 8),
     new THREE.MeshBasicMaterial({
-
       transparent: true,
       opacity: 0,
       depthWrite: false
-
     })
   );
 
-  hit.userData.owner = group;
   group.add(hit);
 
   group.position.copy(position);
 
   group.userData.isHologram = true;
   group.userData.type = type;
+  group.userData.colorIndex = 0;
 
   scene.add(group);
-
   objects.push(group);
 
   selectedObject = group;
@@ -470,6 +492,63 @@ function createHologram(type, position) {
     "Holograma creado: " + type.toUpperCase();
 
   return group;
+}
+
+/* =====================================
+   CAMBIAR COLOR DEL HOLOGRAMA
+===================================== */
+
+function changeSelectedColor() {
+
+  if (!selectedObject) {
+
+    status.textContent =
+      "Primero selecciona un holograma.";
+
+    return;
+
+  }
+
+  let index =
+    selectedObject.userData.colorIndex ?? 0;
+
+  index = (index + 1) % hologramColors.length;
+
+  selectedObject.userData.colorIndex = index;
+
+  const chosen = hologramColors[index];
+
+  selectedObject.children.forEach(child => {
+
+    if (
+      child.isMesh &&
+      child.material.emissive
+    ) {
+
+      child.material.color.setHex(chosen.color);
+
+      child.material.emissive.setHex(
+        chosen.emissive
+      );
+
+    }
+
+    if (
+      child.isLineSegments &&
+      child.material.color
+    ) {
+
+      child.material.color.setHex(
+        chosen.color
+      );
+
+    }
+
+  });
+
+  status.textContent =
+    "Color cambiado a " + chosen.name + ".";
+
 }
 
 /* =====================================
@@ -545,15 +624,6 @@ function selectAt(x, y) {
    SEGUIMIENTO DE MANOS
 ===================================== */
 
-function distance2D(a, b) {
-
-  return Math.hypot(
-    a.x - b.x,
-    a.y - b.y
-  );
-
-}
-
 function getScreenPoint(point) {
 
   let x = point.x;
@@ -578,10 +648,8 @@ function getScreenPoint(point) {
   const offsetY = (height - renderedHeight) / 2;
 
   return {
-
     x: x * renderedWidth + offsetX,
     y: y * renderedHeight + offsetY
-
   };
 
 }
@@ -601,17 +669,11 @@ function getPalmCenter(landmarks) {
   });
 
   return getScreenPoint({
-
     x: x / ids.length,
     y: y / ids.length
-
   });
 
 }
-
-/* =====================================
-   DETECTAR PALMA ABIERTA
-===================================== */
 
 function isOpenPalm(lm) {
 
@@ -656,7 +718,7 @@ function pinchDistance(lm) {
 }
 
 /* =====================================
-   MENÚ RADIAL DE GESTOS
+   MENÚ RADIAL
 ===================================== */
 
 const menuItems = [
@@ -664,6 +726,7 @@ const menuItems = [
   { name: "CUBO", type: "cubo" },
   { name: "ESFERA", type: "esfera" },
   { name: "PIRÁMIDE", type: "piramide" },
+  { name: "COLOR", type: "color" },
   { name: "ELIMINAR", type: "eliminar" },
   { name: "CERRAR", type: "cerrar" }
 
@@ -677,8 +740,8 @@ function menuItemPosition(index) {
 
   return {
 
-    x: menuAnchor.x + Math.cos(angle) * 82,
-    y: menuAnchor.y + Math.sin(angle) * 82
+    x: menuAnchor.x + Math.cos(angle) * 78,
+    y: menuAnchor.y + Math.sin(angle) * 78
 
   };
 
@@ -690,13 +753,21 @@ function handleMenuPinch(point) {
 
     const p = menuItemPosition(i);
 
-    if (distance2D(point, p) < 48) {
+    if (distance2D(point, p) < 42) {
 
       const item = menuItems[i];
 
-      if (item.type === "eliminar") {
+      if (item.type === "color") {
+
+        changeSelectedColor();
+
+        menuOpen = false;
+
+      } else if (item.type === "eliminar") {
 
         removeSelected();
+
+        menuOpen = false;
 
       } else if (item.type === "cerrar") {
 
@@ -726,6 +797,10 @@ function handleMenuPinch(point) {
 
 }
 
+/* =====================================
+   DIBUJAR MENÚ
+===================================== */
+
 function drawMenu() {
 
   if (!menuOpen || !menuAnchor) return;
@@ -736,14 +811,14 @@ function drawMenu() {
   ctx.strokeStyle = "#aaff22";
   ctx.fillStyle = "rgba(0,30,10,.88)";
   ctx.shadowColor = "#8dff00";
-  ctx.shadowBlur = 14;
+  ctx.shadowBlur = 12;
 
   ctx.beginPath();
 
   ctx.arc(
     menuAnchor.x,
     menuAnchor.y,
-    35,
+    30,
     0,
     Math.PI * 2
   );
@@ -752,7 +827,7 @@ function drawMenu() {
   ctx.stroke();
 
   ctx.fillStyle = "#d2ff80";
-  ctx.font = "bold 10px Arial";
+  ctx.font = "bold 9px Arial";
   ctx.textAlign = "center";
 
   ctx.fillText(
@@ -770,7 +845,7 @@ function drawMenu() {
     ctx.arc(
       p.x,
       p.y,
-      31,
+      26,
       0,
       Math.PI * 2
     );
@@ -781,7 +856,7 @@ function drawMenu() {
     ctx.stroke();
 
     ctx.fillStyle = "#d7ff9b";
-    ctx.font = "bold 9px Arial";
+    ctx.font = "bold 8px Arial";
 
     ctx.fillText(
       item.name,
@@ -796,7 +871,7 @@ function drawMenu() {
 }
 
 /* =====================================
-   DIBUJAR ESQUELETO DE LAS MANOS
+   DIBUJAR MANOS
 ===================================== */
 
 const connections = [
@@ -943,7 +1018,25 @@ function updateGestures() {
       menuOpen = !menuOpen;
 
       if (menuOpen) {
-        menuAnchor = getPalmCenter(lm);
+
+        const p = getPalmCenter(lm);
+
+        menuAnchor = {
+
+          x: THREE.MathUtils.clamp(
+            p.x,
+            105,
+            width - 105
+          ),
+
+          y: THREE.MathUtils.clamp(
+            p.y,
+            115,
+            height - 180
+          )
+
+        };
+
       }
 
     }
@@ -960,10 +1053,8 @@ function updateGestures() {
     if (pinching) {
 
       pinchingHands.push({
-
         index,
         point: pinchPoint
-
       });
 
     }
@@ -1357,32 +1448,22 @@ document.addEventListener(
    OCULTAR Y MOSTRAR PANEL
 ===================================== */
 
-const hidePanelButton =
-  document.getElementById("hidePanel");
-
-const showPanelButton =
-  document.getElementById("showPanel");
-
-hidePanelButton.addEventListener(
-  "click",
-  () => {
+document.getElementById("hidePanel")
+  .addEventListener("click", () => {
 
     document.body.classList.add("panel-hidden");
 
-  }
-);
+  });
 
-showPanelButton.addEventListener(
-  "click",
-  () => {
+document.getElementById("showPanel")
+  .addEventListener("click", () => {
 
     document.body.classList.remove("panel-hidden");
 
-  }
-);
+  });
 
 /* =====================================
-   ORIENTACIÓN VERTICAL / HORIZONTAL
+   ORIENTACIÓN
 ===================================== */
 
 const orientationButton =
@@ -1397,147 +1478,91 @@ async function changeOrientation() {
 
   try {
 
-    /*
-      Intentamos cambiar la orientación real.
-      Algunos navegadores solo lo permiten
-      cuando la página está en pantalla completa.
-    */
-
     if (screen.orientation?.lock) {
-
       await screen.orientation.lock(nextMode);
-
     }
 
-    orientationMode = nextMode;
-
-    document.body.classList.toggle(
-      "horizontal",
-      orientationMode === "landscape"
-    );
-
-    orientationButton.textContent =
-      orientationMode === "landscape"
-      ? "ORIENTACIÓN: HORIZONTAL"
-      : "ORIENTACIÓN: VERTICAL";
-
-    resize();
-
-    status.textContent =
-      orientationMode === "landscape"
-      ? "Diseño horizontal activado."
-      : "Diseño vertical activado.";
-
   } catch (error) {
-
-    /*
-      Si el navegador no permite bloquear
-      la orientación, cambiamos la distribución
-      de los controles igualmente.
-    */
-
-    orientationMode = nextMode;
-
-    document.body.classList.toggle(
-      "horizontal",
-      orientationMode === "landscape"
-    );
-
-    orientationButton.textContent =
-      orientationMode === "landscape"
-      ? "ORIENTACIÓN: HORIZONTAL"
-      : "ORIENTACIÓN: VERTICAL";
-
-    resize();
-
-    status.textContent =
-      "Distribución " +
-      (orientationMode === "landscape"
-        ? "horizontal"
-        : "vertical") +
-      " activada. Si no gira la pantalla, gira el teléfono.";
-
+    console.log("Bloqueo de orientación no disponible.");
   }
 
+  orientationMode = nextMode;
+
+  document.body.classList.toggle(
+    "horizontal",
+    orientationMode === "landscape"
+  );
+
+  orientationButton.textContent =
+    orientationMode === "landscape"
+    ? "ORIENTACIÓN: HORIZONTAL"
+    : "ORIENTACIÓN: VERTICAL";
+
+  resize();
+
+  status.textContent =
+    orientationMode === "landscape"
+    ? "Diseño horizontal activado."
+    : "Diseño vertical activado.";
+
 }
+
+/* =====================================
+   BOTONES
+===================================== */
 
 orientationButton.addEventListener(
   "click",
   changeOrientation
 );
 
-/* =====================================
-   BOTONES DE CONTROL
-===================================== */
-
 document.getElementById("start")
-  .addEventListener(
-    "click",
-    startCamera
-  );
+  .addEventListener("click", startCamera);
 
 document.getElementById("stop")
-  .addEventListener(
-    "click",
-    stopCamera
-  );
+  .addEventListener("click", stopCamera);
 
 document.getElementById("camera")
-  .addEventListener(
-    "change",
-    () => {
+  .addEventListener("change", () => {
 
-      if (running) {
-        startCamera();
-      }
-
+    if (running) {
+      startCamera();
     }
-  );
+
+  });
 
 document.getElementById("cube")
-  .addEventListener(
-    "click",
-    () => {
+  .addEventListener("click", () => {
 
-      createHologram(
-        "cubo",
-        new THREE.Vector3(0, 0, 0)
-      );
+    createHologram(
+      "cubo",
+      new THREE.Vector3(0, 0, 0)
+    );
 
-    }
-  );
+  });
 
 document.getElementById("sphere")
-  .addEventListener(
-    "click",
-    () => {
+  .addEventListener("click", () => {
 
-      createHologram(
-        "esfera",
-        new THREE.Vector3(0, 0, 0)
-      );
+    createHologram(
+      "esfera",
+      new THREE.Vector3(0, 0, 0)
+    );
 
-    }
-  );
+  });
 
 document.getElementById("pyramid")
-  .addEventListener(
-    "click",
-    () => {
+  .addEventListener("click", () => {
 
-      createHologram(
-        "piramide",
-        new THREE.Vector3(0, 0, 0)
-      );
+    createHologram(
+      "piramide",
+      new THREE.Vector3(0, 0, 0)
+    );
 
-    }
-  );
+  });
 
 document.getElementById("delete")
-  .addEventListener(
-    "click",
-    removeSelected
-  );
+  .addEventListener("click", removeSelected);
 
 /* =====================================
    ANIMACIÓN
