@@ -6,7 +6,9 @@
 <title>PoderMetalAr</title>
 
 <style>
-* { box-sizing: border-box; }
+* {
+  box-sizing: border-box;
+}
 
 body {
   margin: 0;
@@ -49,8 +51,10 @@ body {
   padding: 12px;
   border: 1px solid #9cff24;
   border-radius: 14px;
-  background: rgba(0, 18, 8, .78);
+  background: rgba(0, 18, 8, .82);
   backdrop-filter: blur(8px);
+  max-height: 45vh;
+  overflow-y: auto;
 }
 
 h2 {
@@ -75,12 +79,56 @@ button, select {
   font-size: 12px;
 }
 
-button:active { background: #285c20; }
+button:active {
+  background: #285c20;
+}
 
 #status {
   margin-top: 8px;
   font-size: 12px;
   color: #d6ffac;
+}
+
+#fullscreen {
+  background: #173b13;
+  border-color: #d2ff65;
+}
+
+#hidePanel {
+  background: #351c0c;
+  border-color: #ffb45e;
+  color: #ffe0b8;
+}
+
+#orientation {
+  background: #172b40;
+  border-color: #73c6ff;
+  color: #c8eaff;
+}
+
+/* Botón flotante para volver a mostrar el panel */
+
+#showPanel {
+  display: none;
+  position: fixed;
+  z-index: 10;
+  top: 12px;
+  left: 12px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: rgba(0, 25, 10, .9);
+  border: 1px solid #a6ff28;
+  color: #caff65;
+  font-weight: bold;
+  box-shadow: 0 0 15px rgba(120,255,0,.25);
+}
+
+.panel-hidden .panel {
+  display: none;
+}
+
+.panel-hidden #showPanel {
+  display: block;
 }
 
 .help {
@@ -99,14 +147,50 @@ button:active { background: #285c20; }
   text-align: center;
 }
 
-#fullscreen {
-  background: #173b13;
-  border-color: #d2ff65;
+/* Distribución horizontal */
+
+body.horizontal .panel {
+  top: 8px;
+  left: 8px;
+  right: 8px;
+  padding: 8px;
+  max-height: 35vh;
 }
 
-:fullscreen .panel {
-  top: 10px;
+body.horizontal h2 {
+  font-size: 14px;
+  margin-bottom: 5px;
 }
+
+body.horizontal .controls {
+  gap: 5px;
+}
+
+body.horizontal button,
+body.horizontal select {
+  padding: 7px 9px;
+  font-size: 11px;
+}
+
+body.horizontal .help {
+  bottom: 7px;
+  left: 8px;
+  right: 8px;
+  padding: 6px;
+  font-size: 10px;
+}
+
+body.horizontal #showPanel {
+  top: 8px;
+  left: 8px;
+}
+
+/* Pantalla completa */
+
+:fullscreen .panel {
+  top: 8px;
+}
+
 </style>
 </head>
 
@@ -116,10 +200,12 @@ button:active { background: #285c20; }
 <canvas id="three"></canvas>
 <canvas id="tracking"></canvas>
 
-<div class="panel">
+<div class="panel" id="panel">
+
   <h2>⚡ PODERMETALAR</h2>
 
   <div class="controls">
+
     <button id="start">ACTIVAR CÁMARA</button>
     <button id="stop">APAGAR</button>
 
@@ -132,14 +218,26 @@ button:active { background: #285c20; }
     <button id="sphere">ESFERA +</button>
     <button id="pyramid">PIRÁMIDE +</button>
     <button id="delete">ELIMINAR</button>
+
     <button id="fullscreen">PANTALLA COMPLETA</button>
+
+    <button id="orientation">ORIENTACIÓN: VERTICAL</button>
+
+    <button id="hidePanel">OCULTAR MENÚ</button>
+
   </div>
 
-  <div id="status">Cámara apagada. Pulsa ACTIVAR CÁMARA.</div>
+  <div id="status">
+    Cámara apagada. Pulsa ACTIVAR CÁMARA.
+  </div>
+
 </div>
 
+<button id="showPanel">☰ MOSTRAR MENÚ</button>
+
 <div class="help">
-  Abre la palma para mostrar el menú. Junta pulgar e índice para seleccionar o agarrar.
+  Abre la palma para mostrar el menú de gestos.
+  Junta pulgar e índice para seleccionar o agarrar.
   Usa las dos manos para cambiar el tamaño y girar.
 </div>
 
@@ -177,6 +275,12 @@ let twoHandStart = null;
 let objectStartScale = 1;
 let objectStartRotation = 0;
 
+let orientationMode = "portrait";
+
+/* =====================================
+   CONFIGURACIÓN 3D
+===================================== */
+
 const scene = new THREE.Scene();
 
 const renderer = new THREE.WebGLRenderer({
@@ -185,10 +289,16 @@ const renderer = new THREE.WebGLRenderer({
   antialias: true
 });
 
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+renderer.setPixelRatio(
+  Math.min(window.devicePixelRatio || 1, 1.5)
+);
+
 renderer.setClearColor(0x000000, 0);
 
-const camera = new THREE.OrthographicCamera(-5, 5, 5, -5, 0.1, 100);
+const camera = new THREE.OrthographicCamera(
+  -5, 5, 5, -5, 0.1, 100
+);
+
 camera.position.z = 20;
 
 scene.add(new THREE.AmbientLight(0xffffff, 1.4));
@@ -204,7 +314,12 @@ const pointer = new THREE.Vector2();
 let width = window.innerWidth;
 let height = window.innerHeight;
 
+/* =====================================
+   TAMAÑO DE PANTALLA
+===================================== */
+
 function resize() {
+
   width = window.innerWidth;
   height = window.innerHeight;
 
@@ -214,50 +329,84 @@ function resize() {
   camera.right = (width / height) * 5;
   camera.top = 5;
   camera.bottom = -5;
+
   camera.updateProjectionMatrix();
 
-  trackingCanvas.width = width * Math.min(devicePixelRatio || 1, 2);
-  trackingCanvas.height = height * Math.min(devicePixelRatio || 1, 2);
+  const dpr = Math.min(
+    window.devicePixelRatio || 1,
+    2
+  );
+
+  trackingCanvas.width = width * dpr;
+  trackingCanvas.height = height * dpr;
 
   trackingCanvas.style.width = width + "px";
   trackingCanvas.style.height = height + "px";
 
-  ctx.setTransform(
-    trackingCanvas.width / width, 0,
-    0, trackingCanvas.height / height, 0, 0
-  );
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
 
 window.addEventListener("resize", resize);
+
+window.addEventListener("orientationchange", () => {
+  setTimeout(resize, 300);
+});
+
 resize();
 
+/* =====================================
+   CONVERSIÓN DE COORDENADAS
+===================================== */
+
 function screenToWorld(x, y) {
+
   return new THREE.Vector3(
     (x / width * 2 - 1) * (width / height) * 5,
     (1 - y / height * 2) * 5,
     0
   );
+
 }
 
 function worldToScreen(p) {
+
   return {
     x: (p.x / ((width / height) * 5) + 1) * width / 2,
     y: (1 - p.y / 5) * height / 2
   };
+
 }
 
+/* =====================================
+   CREAR HOLOGRAMAS
+===================================== */
+
 function createHologram(type, position) {
+
   let geometry;
 
   if (type === "cubo") {
-    geometry = new THREE.BoxGeometry(1.15, 1.15, 1.15);
+
+    geometry = new THREE.BoxGeometry(
+      1.15, 1.15, 1.15
+    );
+
   } else if (type === "esfera") {
-    geometry = new THREE.SphereGeometry(0.72, 24, 18);
+
+    geometry = new THREE.SphereGeometry(
+      0.72, 24, 18
+    );
+
   } else {
-    geometry = new THREE.ConeGeometry(0.85, 1.35, 4);
+
+    geometry = new THREE.ConeGeometry(
+      0.85, 1.35, 4
+    );
+
   }
 
   const material = new THREE.MeshStandardMaterial({
+
     color: 0x75ff00,
     emissive: 0x39a900,
     emissiveIntensity: 1.5,
@@ -265,11 +414,16 @@ function createHologram(type, position) {
     roughness: 0.25,
     transparent: true,
     opacity: 0.82
+
   });
 
   const group = new THREE.Group();
 
-  const mesh = new THREE.Mesh(geometry, material);
+  const mesh = new THREE.Mesh(
+    geometry,
+    material
+  );
+
   group.add(mesh);
 
   const edges = new THREE.EdgesGeometry(geometry);
@@ -277,9 +431,11 @@ function createHologram(type, position) {
   const outline = new THREE.LineSegments(
     edges,
     new THREE.LineBasicMaterial({
+
       color: 0xc6ff66,
       transparent: true,
       opacity: 0.95
+
     })
   );
 
@@ -288,9 +444,11 @@ function createHologram(type, position) {
   const hit = new THREE.Mesh(
     new THREE.SphereGeometry(1.15, 12, 8),
     new THREE.MeshBasicMaterial({
+
       transparent: true,
       opacity: 0,
       depthWrite: false
+
     })
   );
 
@@ -298,64 +456,106 @@ function createHologram(type, position) {
   group.add(hit);
 
   group.position.copy(position);
+
   group.userData.isHologram = true;
   group.userData.type = type;
 
   scene.add(group);
+
   objects.push(group);
+
   selectedObject = group;
 
-  status.textContent = "Holograma creado: " + type.toUpperCase();
+  status.textContent =
+    "Holograma creado: " + type.toUpperCase();
 
   return group;
 }
 
+/* =====================================
+   ELIMINAR HOLOGRAMA
+===================================== */
+
 function removeSelected() {
+
   if (!selectedObject) return;
 
   scene.remove(selectedObject);
 
   const index = objects.indexOf(selectedObject);
 
-  if (index >= 0) objects.splice(index, 1);
+  if (index >= 0) {
+    objects.splice(index, 1);
+  }
 
   selectedObject = null;
+
   status.textContent = "Holograma eliminado.";
+
 }
 
+/* =====================================
+   SELECCIONAR HOLOGRAMA
+===================================== */
+
 function selectAt(x, y) {
+
   pointer.x = x / width * 2 - 1;
   pointer.y = -(y / height * 2 - 1);
 
   raycaster.setFromCamera(pointer, camera);
 
-  const hits = raycaster.intersectObjects(objects, true);
+  const hits = raycaster.intersectObjects(
+    objects,
+    true
+  );
 
   for (const hit of hits) {
+
     let item = hit.object;
 
-    while (item && !item.userData.isHologram) {
+    while (
+      item &&
+      !item.userData.isHologram
+    ) {
+
       item = item.parent;
+
     }
 
     if (item) {
+
       selectedObject = item;
 
       const point = screenToWorld(x, y);
+
       dragOffset.copy(item.position).sub(point);
 
       return item;
+
     }
+
   }
 
   return null;
+
 }
 
+/* =====================================
+   SEGUIMIENTO DE MANOS
+===================================== */
+
 function distance2D(a, b) {
-  return Math.hypot(a.x - b.x, a.y - b.y);
+
+  return Math.hypot(
+    a.x - b.x,
+    a.y - b.y
+  );
+
 }
 
 function getScreenPoint(point) {
+
   let x = point.x;
   let y = point.y;
 
@@ -366,7 +566,10 @@ function getScreenPoint(point) {
   const videoWidth = video.videoWidth || 640;
   const videoHeight = video.videoHeight || 480;
 
-  const scale = Math.max(width / videoWidth, height / videoHeight);
+  const scale = Math.max(
+    width / videoWidth,
+    height / videoHeight
+  );
 
   const renderedWidth = videoWidth * scale;
   const renderedHeight = videoHeight * scale;
@@ -375,29 +578,43 @@ function getScreenPoint(point) {
   const offsetY = (height - renderedHeight) / 2;
 
   return {
+
     x: x * renderedWidth + offsetX,
     y: y * renderedHeight + offsetY
+
   };
+
 }
 
 function getPalmCenter(landmarks) {
+
   const ids = [0, 5, 9, 13, 17];
 
   let x = 0;
   let y = 0;
 
   ids.forEach(i => {
+
     x += landmarks[i].x;
     y += landmarks[i].y;
+
   });
 
   return getScreenPoint({
+
     x: x / ids.length,
     y: y / ids.length
+
   });
+
 }
 
+/* =====================================
+   DETECTAR PALMA ABIERTA
+===================================== */
+
 function isOpenPalm(lm) {
+
   const fingers = [
     [8, 6],
     [12, 10],
@@ -408,6 +625,7 @@ function isOpenPalm(lm) {
   let extended = 0;
 
   for (const [tip, joint] of fingers) {
+
     const wristDistance = Math.hypot(
       lm[tip].x - lm[0].x,
       lm[tip].y - lm[0].y
@@ -421,66 +639,95 @@ function isOpenPalm(lm) {
     if (wristDistance > jointDistance * 1.12) {
       extended++;
     }
+
   }
 
   return extended >= 4;
+
 }
 
 function pinchDistance(lm) {
+
   return Math.hypot(
     lm[4].x - lm[8].x,
     lm[4].y - lm[8].y
   );
+
 }
 
+/* =====================================
+   MENÚ RADIAL DE GESTOS
+===================================== */
+
 const menuItems = [
+
   { name: "CUBO", type: "cubo" },
   { name: "ESFERA", type: "esfera" },
   { name: "PIRÁMIDE", type: "piramide" },
   { name: "ELIMINAR", type: "eliminar" },
   { name: "CERRAR", type: "cerrar" }
+
 ];
 
 function menuItemPosition(index) {
+
   const angle =
-    -Math.PI / 2 + index * (Math.PI * 2 / menuItems.length);
+    -Math.PI / 2 +
+    index * (Math.PI * 2 / menuItems.length);
 
   return {
+
     x: menuAnchor.x + Math.cos(angle) * 82,
     y: menuAnchor.y + Math.sin(angle) * 82
+
   };
+
 }
 
 function handleMenuPinch(point) {
+
   for (let i = 0; i < menuItems.length; i++) {
+
     const p = menuItemPosition(i);
 
     if (distance2D(point, p) < 48) {
+
       const item = menuItems[i];
 
       if (item.type === "eliminar") {
+
         removeSelected();
 
       } else if (item.type === "cerrar") {
+
         menuOpen = false;
 
       } else {
+
         createHologram(
           item.type,
-          screenToWorld(menuAnchor.x, menuAnchor.y)
+          screenToWorld(
+            menuAnchor.x,
+            menuAnchor.y
+          )
         );
 
         menuOpen = false;
+
       }
 
       return true;
+
     }
+
   }
 
   return false;
+
 }
 
 function drawMenu() {
+
   if (!menuOpen || !menuAnchor) return;
 
   ctx.save();
@@ -492,48 +739,88 @@ function drawMenu() {
   ctx.shadowBlur = 14;
 
   ctx.beginPath();
-  ctx.arc(menuAnchor.x, menuAnchor.y, 35, 0, Math.PI * 2);
+
+  ctx.arc(
+    menuAnchor.x,
+    menuAnchor.y,
+    35,
+    0,
+    Math.PI * 2
+  );
+
   ctx.fill();
   ctx.stroke();
 
   ctx.fillStyle = "#d2ff80";
   ctx.font = "bold 10px Arial";
   ctx.textAlign = "center";
-  ctx.fillText("MENÚ", menuAnchor.x, menuAnchor.y + 3);
+
+  ctx.fillText(
+    "MENÚ",
+    menuAnchor.x,
+    menuAnchor.y + 3
+  );
 
   menuItems.forEach((item, i) => {
+
     const p = menuItemPosition(i);
 
     ctx.beginPath();
-    ctx.arc(p.x, p.y, 31, 0, Math.PI * 2);
+
+    ctx.arc(
+      p.x,
+      p.y,
+      31,
+      0,
+      Math.PI * 2
+    );
 
     ctx.fillStyle = "rgba(0,35,12,.92)";
+
     ctx.fill();
     ctx.stroke();
 
     ctx.fillStyle = "#d7ff9b";
     ctx.font = "bold 9px Arial";
-    ctx.fillText(item.name, p.x, p.y + 3);
+
+    ctx.fillText(
+      item.name,
+      p.x,
+      p.y + 3
+    );
+
   });
 
   ctx.restore();
+
 }
 
+/* =====================================
+   DIBUJAR ESQUELETO DE LAS MANOS
+===================================== */
+
 const connections = [
+
   [0,1],[1,2],[2,3],[3,4],
   [0,5],[5,6],[6,7],[7,8],
   [5,9],[9,10],[10,11],[11,12],
   [9,13],[13,14],[14,15],[15,16],
   [13,17],[17,18],[18,19],[19,20],
   [0,17]
+
 ];
 
 function drawHands() {
+
   ctx.clearRect(0, 0, width, height);
 
   latestHands.forEach((hand, index) => {
+
     const lm = hand.landmarks;
-    const points = lm.map(p => getScreenPoint(p));
+
+    const points = lm.map(
+      p => getScreenPoint(p)
+    );
 
     ctx.save();
 
@@ -543,13 +830,25 @@ function drawHands() {
     ctx.shadowBlur = 10;
 
     connections.forEach(([a,b]) => {
+
       ctx.beginPath();
-      ctx.moveTo(points[a].x, points[a].y);
-      ctx.lineTo(points[b].x, points[b].y);
+
+      ctx.moveTo(
+        points[a].x,
+        points[a].y
+      );
+
+      ctx.lineTo(
+        points[b].x,
+        points[b].y
+      );
+
       ctx.stroke();
+
     });
 
     points.forEach((p, i) => {
+
       ctx.beginPath();
 
       ctx.arc(
@@ -561,23 +860,38 @@ function drawHands() {
       );
 
       ctx.fillStyle =
-        (i === 4 || i === 8) ? "#e0ff9c" : "#8cff00";
+        (i === 4 || i === 8)
+        ? "#e0ff9c"
+        : "#8cff00";
 
       ctx.fill();
+
     });
 
     const pinchPoint = {
+
       x: (points[4].x + points[8].x) / 2,
       y: (points[4].y + points[8].y) / 2
+
     };
 
     if (hand.pinch) {
+
       ctx.beginPath();
-      ctx.arc(pinchPoint.x, pinchPoint.y, 17, 0, Math.PI * 2);
+
+      ctx.arc(
+        pinchPoint.x,
+        pinchPoint.y,
+        17,
+        0,
+        Math.PI * 2
+      );
 
       ctx.strokeStyle = "#ffffff";
       ctx.lineWidth = 3;
+
       ctx.stroke();
+
     }
 
     ctx.fillStyle = "#d8ff9c";
@@ -590,15 +904,23 @@ function drawHands() {
     );
 
     ctx.restore();
+
   });
 
   drawMenu();
+
 }
 
+/* =====================================
+   CONTROL DE GESTOS
+===================================== */
+
 function updateGestures() {
+
   const pinchingHands = [];
 
   latestHands.forEach((hand, index) => {
+
     const lm = hand.landmarks;
 
     const open = isOpenPalm(lm);
@@ -612,48 +934,82 @@ function updateGestures() {
 
     hand.pinch = pinching;
 
-    if (open && !previousOpen[index] && !pinching) {
+    if (
+      open &&
+      !previousOpen[index] &&
+      !pinching
+    ) {
+
       menuOpen = !menuOpen;
 
       if (menuOpen) {
         menuAnchor = getPalmCenter(lm);
       }
+
     }
 
     previousOpen[index] = open;
 
     const pinchPoint = getScreenPoint({
+
       x: (lm[4].x + lm[8].x) / 2,
       y: (lm[4].y + lm[8].y) / 2
+
     });
 
     if (pinching) {
-      pinchingHands.push({ index, point: pinchPoint });
+
+      pinchingHands.push({
+
+        index,
+        point: pinchPoint
+
+      });
+
     }
 
     if (pinching && !wasPinching) {
+
       if (menuOpen) {
+
         handleMenuPinch(pinchPoint);
+
       } else {
-        selectAt(pinchPoint.x, pinchPoint.y);
+
+        selectAt(
+          pinchPoint.x,
+          pinchPoint.y
+        );
+
       }
+
     }
 
     previousPinch[index] = pinching;
+
   });
 
-  if (pinchingHands.length >= 2 && !menuOpen) {
+  /* DOS MANOS: ESCALAR Y GIRAR */
+
+  if (
+    pinchingHands.length >= 2 &&
+    !menuOpen
+  ) {
+
     const a = pinchingHands[0].point;
     const b = pinchingHands[1].point;
 
     if (!selectedObject) {
+
       selectAt(
         (a.x + b.x) / 2,
         (a.y + b.y) / 2
       );
+
     }
 
     if (selectedObject) {
+
       const distance = distance2D(a, b);
 
       const angle = Math.atan2(
@@ -662,14 +1018,22 @@ function updateGestures() {
       );
 
       if (!twoHandStart) {
-        twoHandStart = { distance, angle };
+
+        twoHandStart = {
+          distance,
+          angle
+        };
 
         objectStartScale = selectedObject.scale.x;
-        objectStartRotation = selectedObject.rotation.z;
+
+        objectStartRotation =
+          selectedObject.rotation.z;
 
       } else {
+
         const ratio =
-          distance / Math.max(twoHandStart.distance, 1);
+          distance /
+          Math.max(twoHandStart.distance, 1);
 
         const newScale = THREE.MathUtils.clamp(
           objectStartScale * ratio,
@@ -680,99 +1044,162 @@ function updateGestures() {
         selectedObject.scale.setScalar(newScale);
 
         selectedObject.rotation.z =
-          objectStartRotation + angle - twoHandStart.angle;
+          objectStartRotation +
+          angle -
+          twoHandStart.angle;
+
       }
+
     }
 
   } else {
+
     twoHandStart = null;
+
+    /* UNA MANO: MOVER */
 
     if (
       pinchingHands.length === 1 &&
       !menuOpen &&
       selectedObject
     ) {
+
       const p = pinchingHands[0].point;
 
       selectedObject.position
         .copy(screenToWorld(p.x, p.y))
         .add(dragOffset);
+
     }
+
   }
+
 }
 
+/* =====================================
+   RESULTADOS DE MEDIAPIPE
+===================================== */
+
 function onResults(results) {
+
   latestHands = [];
 
   if (results.multiHandLandmarks) {
-    results.multiHandLandmarks.forEach((landmarks, i) => {
-      latestHands.push({
-        landmarks,
-        label:
-          results.multiHandedness?.[i]?.label ||
-          ("MANO " + (i + 1))
-      });
-    });
+
+    results.multiHandLandmarks.forEach(
+      (landmarks, i) => {
+
+        latestHands.push({
+
+          landmarks,
+
+          label:
+            results.multiHandedness?.[i]?.label ||
+            ("MANO " + (i + 1))
+
+        });
+
+      }
+    );
+
   }
 
   updateGestures();
   drawHands();
 
   if (latestHands.length) {
+
     const count = latestHands.length;
 
     status.textContent =
       count +
-      (count === 1 ? " mano detectada." : " manos detectadas.") +
+      (count === 1
+        ? " mano detectada."
+        : " manos detectadas.") +
       (menuOpen ? " Menú abierto." : "");
 
   } else if (running) {
+
     status.textContent = "Buscando tus manos...";
+
   }
+
 }
 
+/* =====================================
+   ACTIVAR CÁMARA
+===================================== */
+
 async function startCamera() {
+
   try {
-    if (stream) stopCamera();
+
+    if (stream) {
+      stopCamera();
+    }
 
     status.textContent = "Activando cámara...";
 
-    cameraMode = document.getElementById("camera").value;
+    cameraMode =
+      document.getElementById("camera").value;
 
     video.classList.toggle(
       "mirrored",
       cameraMode === "user"
     );
 
-    stream = await navigator.mediaDevices.getUserMedia({
-      audio: false,
+    stream =
+      await navigator.mediaDevices.getUserMedia({
 
-      video: {
-        facingMode: { ideal: cameraMode },
-        width: { ideal: 640 },
-        height: { ideal: 480 },
-        frameRate: { ideal: 20, max: 24 }
-      }
-    });
+        audio: false,
+
+        video: {
+
+          facingMode: {
+            ideal: cameraMode
+          },
+
+          width: {
+            ideal: 640
+          },
+
+          height: {
+            ideal: 480
+          },
+
+          frameRate: {
+            ideal: 20,
+            max: 24
+          }
+
+        }
+
+      });
 
     video.srcObject = stream;
 
     await video.play();
 
     if (!handsModel) {
+
       handsModel = new Hands({
+
         locateFile: file =>
           `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+
       });
 
       handsModel.setOptions({
+
         maxNumHands: 2,
         modelComplexity: 0,
         minDetectionConfidence: 0.55,
         minTrackingConfidence: 0.55
+
       });
 
       handsModel.onResults(onResults);
+
     }
 
     running = true;
@@ -783,133 +1210,362 @@ async function startCamera() {
     processLoop();
 
   } catch (error) {
+
     console.error(error);
 
     status.textContent =
       "No se pudo activar la cámara. Revisa los permisos del navegador.";
+
   }
+
 }
 
+/* =====================================
+   PROCESAMIENTO DE CÁMARA
+===================================== */
+
 async function processLoop() {
+
   if (!running || processing) return;
 
   const now = performance.now();
 
-  if (now - lastProcess >= 65 && video.readyState >= 2) {
+  if (
+    now - lastProcess >= 65 &&
+    video.readyState >= 2
+  ) {
+
     processing = true;
     lastProcess = now;
 
     try {
-      await handsModel.send({ image: video });
+
+      await handsModel.send({
+        image: video
+      });
 
     } catch (error) {
-      console.error("Error de seguimiento:", error);
+
+      console.error(
+        "Error de seguimiento:",
+        error
+      );
+
     }
 
     processing = false;
+
   }
 
   if (running) {
     requestAnimationFrame(processLoop);
   }
+
 }
 
+/* =====================================
+   APAGAR CÁMARA
+===================================== */
+
 function stopCamera() {
+
   running = false;
 
   if (stream) {
-    stream.getTracks().forEach(track => track.stop());
+
+    stream.getTracks().forEach(
+      track => track.stop()
+    );
+
     stream = null;
+
   }
 
   video.srcObject = null;
 
   latestHands = [];
+
   previousOpen = {};
   previousPinch = {};
 
   menuOpen = false;
   twoHandStart = null;
 
-  ctx.clearRect(0, 0, width, height);
+  ctx.clearRect(
+    0,
+    0,
+    width,
+    height
+  );
 
   status.textContent = "Cámara apagada.";
+
 }
 
-// BOTÓN DE PANTALLA COMPLETA
+/* =====================================
+   PANTALLA COMPLETA
+===================================== */
 
 async function toggleFullscreen() {
+
   try {
+
     if (!document.fullscreenElement) {
+
       await document.documentElement.requestFullscreen();
+
     } else {
+
       await document.exitFullscreen();
+
     }
+
   } catch (error) {
-    console.error("No se pudo activar pantalla completa:", error);
+
+    console.error(error);
+
     status.textContent =
-      "Tu navegador no permitió activar pantalla completa.";
+      "El navegador no permitió activar pantalla completa.";
+
   }
+
 }
 
-const fullscreenButton = document.getElementById("fullscreen");
+const fullscreenButton =
+  document.getElementById("fullscreen");
 
-fullscreenButton.addEventListener("click", toggleFullscreen);
+fullscreenButton.addEventListener(
+  "click",
+  toggleFullscreen
+);
 
-document.addEventListener("fullscreenchange", () => {
-  fullscreenButton.textContent = document.fullscreenElement
-    ? "SALIR DE PANTALLA COMPLETA"
-    : "PANTALLA COMPLETA";
-});
+document.addEventListener(
+  "fullscreenchange",
+  () => {
 
-// BOTONES PRINCIPALES
+    fullscreenButton.textContent =
+      document.fullscreenElement
+      ? "SALIR DE PANTALLA COMPLETA"
+      : "PANTALLA COMPLETA";
+
+    resize();
+
+  }
+);
+
+/* =====================================
+   OCULTAR Y MOSTRAR PANEL
+===================================== */
+
+const hidePanelButton =
+  document.getElementById("hidePanel");
+
+const showPanelButton =
+  document.getElementById("showPanel");
+
+hidePanelButton.addEventListener(
+  "click",
+  () => {
+
+    document.body.classList.add("panel-hidden");
+
+  }
+);
+
+showPanelButton.addEventListener(
+  "click",
+  () => {
+
+    document.body.classList.remove("panel-hidden");
+
+  }
+);
+
+/* =====================================
+   ORIENTACIÓN VERTICAL / HORIZONTAL
+===================================== */
+
+const orientationButton =
+  document.getElementById("orientation");
+
+async function changeOrientation() {
+
+  const nextMode =
+    orientationMode === "portrait"
+    ? "landscape"
+    : "portrait";
+
+  try {
+
+    /*
+      Intentamos cambiar la orientación real.
+      Algunos navegadores solo lo permiten
+      cuando la página está en pantalla completa.
+    */
+
+    if (screen.orientation?.lock) {
+
+      await screen.orientation.lock(nextMode);
+
+    }
+
+    orientationMode = nextMode;
+
+    document.body.classList.toggle(
+      "horizontal",
+      orientationMode === "landscape"
+    );
+
+    orientationButton.textContent =
+      orientationMode === "landscape"
+      ? "ORIENTACIÓN: HORIZONTAL"
+      : "ORIENTACIÓN: VERTICAL";
+
+    resize();
+
+    status.textContent =
+      orientationMode === "landscape"
+      ? "Diseño horizontal activado."
+      : "Diseño vertical activado.";
+
+  } catch (error) {
+
+    /*
+      Si el navegador no permite bloquear
+      la orientación, cambiamos la distribución
+      de los controles igualmente.
+    */
+
+    orientationMode = nextMode;
+
+    document.body.classList.toggle(
+      "horizontal",
+      orientationMode === "landscape"
+    );
+
+    orientationButton.textContent =
+      orientationMode === "landscape"
+      ? "ORIENTACIÓN: HORIZONTAL"
+      : "ORIENTACIÓN: VERTICAL";
+
+    resize();
+
+    status.textContent =
+      "Distribución " +
+      (orientationMode === "landscape"
+        ? "horizontal"
+        : "vertical") +
+      " activada. Si no gira la pantalla, gira el teléfono.";
+
+  }
+
+}
+
+orientationButton.addEventListener(
+  "click",
+  changeOrientation
+);
+
+/* =====================================
+   BOTONES DE CONTROL
+===================================== */
 
 document.getElementById("start")
-  .addEventListener("click", startCamera);
+  .addEventListener(
+    "click",
+    startCamera
+  );
 
 document.getElementById("stop")
-  .addEventListener("click", stopCamera);
+  .addEventListener(
+    "click",
+    stopCamera
+  );
 
 document.getElementById("camera")
-  .addEventListener("change", () => {
-    if (running) startCamera();
-  });
+  .addEventListener(
+    "change",
+    () => {
+
+      if (running) {
+        startCamera();
+      }
+
+    }
+  );
 
 document.getElementById("cube")
-  .addEventListener("click", () =>
-    createHologram("cubo", new THREE.Vector3(0, 0, 0))
+  .addEventListener(
+    "click",
+    () => {
+
+      createHologram(
+        "cubo",
+        new THREE.Vector3(0, 0, 0)
+      );
+
+    }
   );
 
 document.getElementById("sphere")
-  .addEventListener("click", () =>
-    createHologram("esfera", new THREE.Vector3(0, 0, 0))
+  .addEventListener(
+    "click",
+    () => {
+
+      createHologram(
+        "esfera",
+        new THREE.Vector3(0, 0, 0)
+      );
+
+    }
   );
 
 document.getElementById("pyramid")
-  .addEventListener("click", () =>
-    createHologram("piramide", new THREE.Vector3(0, 0, 0))
+  .addEventListener(
+    "click",
+    () => {
+
+      createHologram(
+        "piramide",
+        new THREE.Vector3(0, 0, 0)
+      );
+
+    }
   );
 
 document.getElementById("delete")
-  .addEventListener("click", removeSelected);
+  .addEventListener(
+    "click",
+    removeSelected
+  );
 
-// ANIMACIÓN
+/* =====================================
+   ANIMACIÓN
+===================================== */
 
 function animate() {
+
   requestAnimationFrame(animate);
 
   objects.forEach(object => {
+
     object.children.forEach(child => {
+
       if (
         child.isMesh &&
         child.geometry.type !== "SphereGeometry"
       ) {
+
         child.rotation.y += 0.004;
+
       }
+
     });
+
   });
 
   renderer.render(scene, camera);
+
 }
 
 animate();
