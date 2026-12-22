@@ -180,570 +180,591 @@ video {
   <h3>CONTROLES GESTUALES</h3>
   • Palma abierta: mostrar u ocultar menú.<br>
   • Pellizco: seleccionar una opción.<br>
-  • Pellizco sobre una figura: agarrar y mover.<br>
-  • Soltar los dedos: dejar la figura.<br>
+  • Pellizca una figura para agarrarla y moverla.<br>
+  • Separa los dedos para soltarla.<br>
   • Dos manos pellizcando: cambiar tamaño y rotación.
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
 
 <script type="module">
+
 import * as THREE from
 "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
 
-const video=document.getElementById("video");
-const layer=document.getElementById("threeLayer");
-const hud=document.getElementById("menuLayer");
-const ctx=hud.getContext("2d");
-const statusBox=document.getElementById("status");
+const video = document.getElementById("video");
+const layer = document.getElementById("threeLayer");
+const hud = document.getElementById("menuLayer");
+const ctx = hud.getContext("2d");
+const statusBox = document.getElementById("status");
 
-let scene,camera,renderer,detector,stream;
-let frameId=null;
-let processing=false;
-let cameraMode="environment";
+let scene, camera, renderer, detector;
+let stream = null;
+let frameId = null;
+let processing = false;
+let cameraMode = "environment";
 
-let objects=[];
-let selected=null;
-let menuVisible=false;
-let menuCenter={x:0,y:0};
+let objects = [];
+let selected = null;
 
-let previousPalm=false;
-let palmCooldown=0;
-let pinchWasActive=false;
-let menuPinchCooldown=0;
+let menuVisible = false;
+let menuCenter = {x:0,y:0};
+let previousPalm = false;
+let palmCooldown = 0;
+let menuCooldown = 0;
 
-let dragging=false;
-let dragPlane=new THREE.Plane(
- new THREE.Vector3(0,0,1),0
-);
-let raycaster=new THREE.Raycaster();
-let pointer=new THREE.Vector2();
-let dragOffset=new THREE.Vector3();
+let dragging = false;
+let dragOffset = new THREE.Vector3();
+let scaleStart = null;
 
-let scaleStart=null;
+let lastVideoTime = -1;
+let lastHandSeen = 0;
 
-const items=[
- {name:"CUBO",icon:"□",type:"cube"},
- {name:"ESFERA",icon:"●",type:"sphere"},
- {name:"PIRÁMIDE",icon:"△",type:"pyramid"},
- {name:"ELIMINAR",icon:"×",type:"delete"},
- {name:"CERRAR",icon:"○",type:"close"}
+const MENU_RADIUS = 115;
+
+const items = [
+  {name:"CUBO",icon:"□",type:"cube"},
+  {name:"ESFERA",icon:"●",type:"sphere"},
+  {name:"PIRÁMIDE",icon:"△",type:"pyramid"},
+  {name:"ELIMINAR",icon:"×",type:"delete"},
+  {name:"CERRAR",icon:"○",type:"close"}
 ];
 
-function status(s){
- statusBox.textContent=s;
+function status(message) {
+  statusBox.textContent = message;
 }
 
-function setup(){
- scene=new THREE.Scene();
-
- camera=new THREE.OrthographicCamera(
- -8,8,8,-8,0.1,100
- );
-
- camera.position.set(0,0,20);
- camera.lookAt(0,0,0);
-
- renderer=new THREE.WebGLRenderer({
-  alpha:true,
-  antialias:true
- });
-
- renderer.setPixelRatio(
-  Math.min(window.devicePixelRatio||1,2)
- );
-
- renderer.setClearColor(0x000000,0);
- layer.appendChild(renderer.domElement);
-
- scene.add(new THREE.AmbientLight(0xffffff,1.7));
-
- const light=new THREE.PointLight(0xb6ff38,50,40);
- light.position.set(0,0,10);
- scene.add(light);
-
- resize();
- animate();
-}
-
-function resize(){
- if(!video.videoWidth)return;
-
- const w=video.videoWidth;
- const h=video.videoHeight;
- const aspect=w/h;
-
- camera.left=-8*aspect;
- camera.right=8*aspect;
- camera.top=8;
- camera.bottom=-8;
- camera.updateProjectionMatrix();
-
- renderer.setSize(w,h,false);
-
- hud.width=w;
- hud.height=h;
-
- drawMenu();
-}
-
-function animate(){
- requestAnimationFrame(animate);
-
- objects.forEach(o=>{
-  if(o!==selected){
-   o.rotation.y+=0.002;
-   o.rotation.x+=0.001;
-  }
- });
-
- renderer.render(scene,camera);
-}
-
-function screenPoint(lm){
- return {
-  x:lm.x*hud.width,
-  y:lm.y*hud.height
- };
-}
-
-function midpoint(hand){
- const a=screenPoint(hand[4]);
- const b=screenPoint(hand[8]);
-
- return {
-  x:(a.x+b.x)/2,
-  y:(a.y+b.y)/2
- };
-}
-
-function toNDC(p){
- return new THREE.Vector2(
-  (p.x/hud.width)*2-1,
-  1-(p.y/hud.height)*2
- );
-}
-
-function worldPoint(p){
- const ndc=toNDC(p);
-
- raycaster.setFromCamera(ndc,camera);
-
- const result=new THREE.Vector3();
-
- raycaster.ray.intersectPlane(dragPlane,result);
-
- return result;
-}
-
-function isPinching(hand){
- const d=Math.hypot(
-  hand[4].x-hand[8].x,
-  hand[4].y-hand[8].y
- );
-
- return d<0.085;
-}
-
-function isOpenPalm(hand){
- const fingers=[[8,6],[12,10],[16,14],[20,18]];
- let count=0;
-
- fingers.forEach(([tip,joint])=>{
-  if(hand[tip].y<hand[joint].y)count++;
- });
-
- return count>=4;
-}
-
-function createObject(type){
- let geometry;
-
- if(type==="cube"){
-  geometry=new THREE.BoxGeometry(1.8,1.8,1.8);
- }
-
- if(type==="sphere"){
-  geometry=new THREE.SphereGeometry(1,32,24);
- }
-
- if(type==="pyramid"){
-  geometry=new THREE.ConeGeometry(1.2,2,4);
- }
-
- const material=new THREE.MeshStandardMaterial({
-  color:0xb6ff38,
-  emissive:0x5a9b00,
-  emissiveIntensity:1.2,
-  metalness:0.4,
-  roughness:0.2
- });
-
- const mesh=new THREE.Mesh(geometry,material);
-
- mesh.position.set(0,0,0);
-
- const edges=new THREE.LineSegments(
-  new THREE.EdgesGeometry(geometry),
-  new THREE.LineBasicMaterial({color:0xe0ff91})
- );
-
- mesh.add(edges);
- scene.add(mesh);
-
- objects.push(mesh);
- selected=mesh;
-
- status("Figura creada: "+type);
-}
-
-function deleteSelected(){
- if(!selected){
-  status("No hay figura seleccionada");
-  return;
- }
-
- scene.remove(selected);
-
- selected.geometry.dispose();
- selected.material.dispose();
-
- objects=objects.filter(o=>o!==selected);
- selected=null;
- dragging=false;
-
- status("Figura eliminada");
-}
-
-function drawMenu(){
- ctx.clearRect(0,0,hud.width,hud.height);
-
- if(!menuVisible)return;
-
- const cx=menuCenter.x;
- const cy=menuCenter.y;
- const radius=115;
-
- ctx.save();
-
- ctx.shadowColor="#b6ff38";
- ctx.shadowBlur=20;
-
- ctx.beginPath();
- ctx.arc(cx,cy,43,0,Math.PI*2);
- ctx.fillStyle="rgba(18,40,12,.97)";
- ctx.fill();
- ctx.strokeStyle="#b6ff38";
- ctx.lineWidth=3;
- ctx.stroke();
-
- ctx.fillStyle="#eaffcf";
- ctx.textAlign="center";
- ctx.font="bold 11px Arial";
- ctx.fillText("PODER",cx,cy-3);
- ctx.fillText("MENU",cx,cy+11);
-
- items.forEach((item,i)=>{
-  const angle=-Math.PI/2+i*2*Math.PI/items.length;
-  const x=cx+Math.cos(angle)*radius;
-  const y=cy+Math.sin(angle)*radius;
-
-  ctx.beginPath();
-  ctx.arc(x,y,34,0,Math.PI*2);
-  ctx.fillStyle="rgba(35,65,20,.98)";
-  ctx.fill();
-  ctx.strokeStyle="#b6ff38";
-  ctx.lineWidth=3;
-  ctx.stroke();
-
-  ctx.fillStyle="#eaffcf";
-  ctx.font="bold 23px Arial";
-  ctx.fillText(item.icon,x,y+8);
-
-  ctx.font="10px Arial";
-  ctx.fillText(item.name,x,y+49);
- });
-
- ctx.restore();
-}
-
-function menuOptionAt(p){
- for(let i=0;i<items.length;i++){
-  const angle=-Math.PI/2+i*2*Math.PI/items.length;
-
-  const x=menuCenter.x+Math.cos(angle)*115;
-  const y=menuCenter.y+Math.sin(angle)*115;
-
-  if(Math.hypot(p.x-x,p.y-y)<48){
-   return items[i];
-  }
- }
-
- return null;
-}
-
-function runMenu(item){
- if(item.type==="cube")createObject("cube");
- if(item.type==="sphere")createObject("sphere");
- if(item.type==="pyramid")createObject("pyramid");
- if(item.type==="delete")deleteSelected();
-
- if(item.type==="close"){
-  menuVisible=false;
-  status("Menú cerrado");
- }
-
- drawMenu();
-}
-
-function selectObject(p){
- pointer.copy(toNDC(p));
- raycaster.setFromCamera(pointer,camera);
-
- const hits=raycaster.intersectObjects(objects,false);
-
- if(hits.length){
-  selected=hits[0].object;
-  return true;
- }
-
- return false;
-}
-
-function processResults(results){
- const hands=results.multiHandLandmarks||[];
-
- if(!hands.length){
-  previousPalm=false;
-  pinchWasActive=false;
-  dragging=false;
-  scaleStart=null;
-  return;
- }
-
- const openHand=hands.find(isOpenPalm);
-
- // Alternar menú cuando se abre la palma.
- if(openHand&&!previousPalm&&Date.now()-palmCooldown>900){
-  menuVisible=!menuVisible;
-
-  menuCenter=screenPoint(openHand[9]);
-
-  palmCooldown=Date.now();
-
-  status(menuVisible?"Menú abierto":"Menú cerrado");
-  drawMenu();
- }
-
- previousPalm=!!openHand;
-
- const pinching=hands.filter(isPinching);
-
- // Selección de menú con el punto medio del pellizco.
- if(menuVisible){
-  if(pinching.length){
-   const p=midpoint(pinching[0]);
-   const item=menuOptionAt(p);
-
-   if(item&&!pinchWasActive&&Date.now()-menuPinchCooldown>500){
-    runMenu(item);
-    menuPinchCooldown=Date.now();
-   }
-
-   // Indicador de selección.
-   ctx.beginPath();
-   ctx.arc(p.x,p.y,8,0,Math.PI*2);
-   ctx.fillStyle="#ffffff";
-   ctx.fill();
-  }
-
-  pinchWasActive=pinching.length>0;
-  return;
- }
-
- // Dos manos: tamaño y rotación.
- if(pinching.length>=2&&selected){
-  const p1=midpoint(pinching[0]);
-  const p2=midpoint(pinching[1]);
-
-  const d=Math.hypot(p1.x-p2.x,p1.y-p2.y);
-  const angle=Math.atan2(p2.y-p1.y,p2.x-p1.x);
-
-  if(!scaleStart){
-   scaleStart={
-    distance:d,
-    size:selected.scale.x,
-    angle,
-    rotation:selected.rotation.z
-   };
-  }else{
-   const factor=d/Math.max(scaleStart.distance,1);
-   const size=Math.max(0.3,Math.min(3,scaleStart.size*factor));
-
-   selected.scale.setScalar(size);
-   selected.rotation.z=scaleStart.rotation+angle-scaleStart.angle;
-  }
-
-  dragging=false;
-  status("Manipulando figura con dos manos");
-  pinchWasActive=true;
-  return;
- }
-
- scaleStart=null;
-
- // Una mano: agarrar y mover.
- if(pinching.length){
-  const p=midpoint(pinching[0]);
-  const world=worldPoint(p);
-
-  if(!dragging){
-   if(selectObject(p)){
-    dragging=true;
-    dragOffset.copy(selected.position).sub(world);
-    status("Figura agarrada");
-   }else{
-    status("Acerca el pellizco al centro de una figura");
-   }
-  }else if(selected){
-   selected.position.copy(world).add(dragOffset);
-   status("Moviendo figura");
-  }
-
-  pinchWasActive=true;
-
- }else{
-  if(dragging)status("Figura soltada");
-
-  dragging=false;
-  pinchWasActive=false;
- }
-}
-
-async function startCamera(){
- try{
-  await stopCamera();
-
-  status("Activando cámara...");
-
-  stream=await navigator.mediaDevices.getUserMedia({
-   audio:false,
-   video:{
-    facingMode:{ideal:cameraMode},
-    width:{ideal:1280},
-    height:{ideal:720}
-   }
+function setup3D() {
+  scene = new THREE.Scene();
+
+  camera = new THREE.OrthographicCamera(
+    -8,8,8,-8,0.1,100
+  );
+
+  camera.position.set(0,0,20);
+  camera.lookAt(0,0,0);
+
+  renderer = new THREE.WebGLRenderer({
+    alpha:true,
+    antialias:true
   });
 
-  video.srcObject=stream;
-  await video.play();
+  renderer.setPixelRatio(
+    Math.min(window.devicePixelRatio || 1,1.5)
+  );
 
-  resize();
+  renderer.setClearColor(0x000000,0);
+  layer.appendChild(renderer.domElement);
 
-  if(!detector){
-   detector=new Hands({
-    locateFile:file=>
-     "https://cdn.jsdelivr.net/npm/@mediapipe/hands/"+file
-   });
+  scene.add(new THREE.AmbientLight(0xffffff,1.6));
 
-   detector.setOptions({
-    maxNumHands:2,
-    modelComplexity:1,
-    minDetectionConfidence:0.65,
-    minTrackingConfidence:0.65
-   });
+  const light = new THREE.PointLight(0xb6ff38,45,40);
+  light.position.set(0,0,10);
+  scene.add(light);
 
-   detector.onResults(processResults);
+  resizeScene();
+  animate();
+}
+
+function resizeScene() {
+  if (!video.videoWidth) return;
+
+  const w = video.videoWidth;
+  const h = video.videoHeight;
+  const aspect = w/h;
+
+  camera.left = -8*aspect;
+  camera.right = 8*aspect;
+  camera.top = 8;
+  camera.bottom = -8;
+  camera.updateProjectionMatrix();
+
+  renderer.setSize(w,h,false);
+
+  hud.width = w;
+  hud.height = h;
+
+  drawMenu();
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+
+  for (const obj of objects) {
+    if (obj !== selected) {
+      obj.rotation.y += 0.0015;
+      obj.rotation.x += 0.0007;
+    }
   }
 
-  async function loop(){
-   if(!stream)return;
+  renderer.render(scene,camera);
+}
 
-   if(!processing){
-    processing=true;
+function screenPoint(lm) {
+  return {
+    x:lm.x*hud.width,
+    y:lm.y*hud.height
+  };
+}
 
-    try{
-     await detector.send({image:video});
-    }catch(e){
-     console.error(e);
+function midpoint(hand) {
+  const a = screenPoint(hand[4]);
+  const b = screenPoint(hand[8]);
+
+  return {
+    x:(a.x+b.x)/2,
+    y:(a.y+b.y)/2
+  };
+}
+
+function toNDC(p) {
+  return new THREE.Vector2(
+    p.x/hud.width*2-1,
+    1-p.y/hud.height*2
+  );
+}
+
+const raycaster = new THREE.Raycaster();
+const dragPlane = new THREE.Plane(
+  new THREE.Vector3(0,0,1),0
+);
+
+function worldPoint(p) {
+  raycaster.setFromCamera(toNDC(p),camera);
+
+  const result = new THREE.Vector3();
+  raycaster.ray.intersectPlane(dragPlane,result);
+
+  return result;
+}
+
+function isPinching(hand) {
+  const d = Math.hypot(
+    hand[4].x-hand[8].x,
+    hand[4].y-hand[8].y
+  );
+
+  return d < 0.095;
+}
+
+function isOpenPalm(hand) {
+  const fingers = [
+    [8,6],[12,10],[16,14],[20,18]
+  ];
+
+  let count = 0;
+
+  for (const [tip,joint] of fingers) {
+    if (hand[tip].y < hand[joint].y) count++;
+  }
+
+  return count >= 4;
+}
+
+function createObject(type) {
+  let geometry;
+
+  if (type === "cube") {
+    geometry = new THREE.BoxGeometry(1.8,1.8,1.8);
+  }
+
+  if (type === "sphere") {
+    geometry = new THREE.SphereGeometry(1,24,16);
+  }
+
+  if (type === "pyramid") {
+    geometry = new THREE.ConeGeometry(1.2,2,4);
+  }
+
+  const material = new THREE.MeshStandardMaterial({
+    color:0xb6ff38,
+    emissive:0x5a9b00,
+    emissiveIntensity:1.2,
+    metalness:0.4,
+    roughness:0.2
+  });
+
+  const mesh = new THREE.Mesh(geometry,material);
+
+  mesh.position.set(0,0,0);
+
+  const edges = new THREE.LineSegments(
+    new THREE.EdgesGeometry(geometry),
+    new THREE.LineBasicMaterial({color:0xe0ff91})
+  );
+
+  mesh.add(edges);
+
+  // Zona invisible y ampliada para facilitar el agarre.
+  const hitArea = new THREE.Mesh(
+    new THREE.SphereGeometry(1.65,12,8),
+    new THREE.MeshBasicMaterial({
+      transparent:true,
+      opacity:0,
+      depthWrite:false
+    })
+  );
+
+  hitArea.userData.owner = mesh;
+  mesh.add(hitArea);
+
+  scene.add(mesh);
+
+  objects.push(mesh);
+  selected = mesh;
+
+  status("Figura creada: "+type);
+}
+
+function deleteSelected() {
+  if (!selected) {
+    status("No hay figura seleccionada");
+    return;
+  }
+
+  scene.remove(selected);
+  selected.geometry.dispose();
+  selected.material.dispose();
+
+  objects = objects.filter(o=>o!==selected);
+  selected = null;
+  dragging = false;
+
+  status("Figura eliminada");
+}
+
+function drawMenu() {
+  ctx.clearRect(0,0,hud.width,hud.height);
+
+  if (!menuVisible) return;
+
+  const cx = menuCenter.x;
+  const cy = menuCenter.y;
+
+  ctx.save();
+  ctx.shadowColor = "#b6ff38";
+  ctx.shadowBlur = 20;
+
+  ctx.beginPath();
+  ctx.arc(cx,cy,43,0,Math.PI*2);
+  ctx.fillStyle = "rgba(18,40,12,.97)";
+  ctx.fill();
+  ctx.strokeStyle = "#b6ff38";
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  ctx.fillStyle = "#eaffcf";
+  ctx.textAlign = "center";
+  ctx.font = "bold 11px Arial";
+  ctx.fillText("PODER",cx,cy-3);
+  ctx.fillText("MENU",cx,cy+11);
+
+  items.forEach((item,i)=>{
+    const angle = -Math.PI/2+i*2*Math.PI/items.length;
+    const x = cx+Math.cos(angle)*MENU_RADIUS;
+    const y = cy+Math.sin(angle)*MENU_RADIUS;
+
+    ctx.beginPath();
+    ctx.arc(x,y,34,0,Math.PI*2);
+    ctx.fillStyle = "rgba(35,65,20,.98)";
+    ctx.fill();
+    ctx.strokeStyle = "#b6ff38";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    ctx.fillStyle = "#eaffcf";
+    ctx.font = "bold 23px Arial";
+    ctx.fillText(item.icon,x,y+8);
+
+    ctx.font = "10px Arial";
+    ctx.fillText(item.name,x,y+49);
+  });
+
+  ctx.restore();
+}
+
+function menuOptionAt(p) {
+  for (let i=0;i<items.length;i++) {
+    const angle = -Math.PI/2+i*2*Math.PI/items.length;
+    const x = menuCenter.x+Math.cos(angle)*MENU_RADIUS;
+    const y = menuCenter.y+Math.sin(angle)*MENU_RADIUS;
+
+    if (Math.hypot(p.x-x,p.y-y)<48) return items[i];
+  }
+
+  return null;
+}
+
+function runMenu(item) {
+  if (item.type === "cube") createObject("cube");
+  if (item.type === "sphere") createObject("sphere");
+  if (item.type === "pyramid") createObject("pyramid");
+  if (item.type === "delete") deleteSelected();
+
+  if (item.type === "close") {
+    menuVisible = false;
+    status("Menú cerrado");
+  }
+
+  drawMenu();
+}
+
+function selectObject(p) {
+  raycaster.setFromCamera(toNDC(p),camera);
+
+  const hits = raycaster.intersectObjects(objects,true);
+
+  for (const hit of hits) {
+    const owner = hit.object.userData.owner || hit.object;
+
+    if (objects.includes(owner)) {
+      selected = owner;
+      return true;
+    }
+  }
+
+  return false;
+}
+
+function processResults(results) {
+  const hands = results.multiHandLandmarks || [];
+
+  if (!hands.length) {
+    if (Date.now()-lastHandSeen>250) {
+      previousPalm = false;
+      dragging = false;
+      scaleStart = null;
     }
 
-    processing=false;
-   }
-
-   frameId=requestAnimationFrame(loop);
+    drawMenu();
+    return;
   }
 
-  loop();
-  status("Cámara activada");
+  lastHandSeen = Date.now();
 
- }catch(e){
-  console.error(e);
-  status("Error de cámara: "+e.message);
+  const openHand = hands.find(isOpenPalm);
+
+  if (openHand && !previousPalm &&
+      Date.now()-palmCooldown>900) {
+
+    menuVisible = !menuVisible;
+    menuCenter = screenPoint(openHand[9]);
+
+    palmCooldown = Date.now();
+
+    status(menuVisible?"Menú abierto":"Menú cerrado");
+    drawMenu();
+  }
+
+  previousPalm = !!openHand;
+
+  const pinchingHands = hands.filter(isPinching);
+
+  // Menú: pellizcar el icono para elegirlo.
+  if (menuVisible) {
+    if (pinchingHands.length) {
+      const p = midpoint(pinchingHands[0]);
+      const item = menuOptionAt(p);
+
+      if (item && Date.now()-menuCooldown>550) {
+        runMenu(item);
+        menuCooldown = Date.now();
+      }
+    }
+
+    return;
+  }
+
+  // Dos manos: escala y rotación.
+  if (pinchingHands.length>=2 && selected) {
+    const p1 = midpoint(pinchingHands[0]);
+    const p2 = midpoint(pinchingHands[1]);
+
+    const d = Math.hypot(p1.x-p2.x,p1.y-p2.y);
+    const angle = Math.atan2(p2.y-p1.y,p2.x-p1.x);
+
+    if (!scaleStart) {
+      scaleStart = {
+        distance:d,
+        size:selected.scale.x,
+        angle,
+        rotation:selected.rotation.z
+      };
+    } else {
+      const factor = d/Math.max(scaleStart.distance,1);
+      const size = Math.max(
+        0.3,
+        Math.min(3,scaleStart.size*factor)
+      );
+
+      selected.scale.setScalar(size);
+      selected.rotation.z =
+        scaleStart.rotation+angle-scaleStart.angle;
+    }
+
+    dragging = false;
+    status("Manipulando figura con dos manos");
+    return;
+  }
+
+  scaleStart = null;
+
+  // Una mano: agarrar y mover.
+  if (pinchingHands.length) {
+    const p = midpoint(pinchingHands[0]);
+    const world = worldPoint(p);
+
+    if (!dragging) {
+      if (selectObject(p)) {
+        dragging = true;
+        dragOffset.copy(selected.position).sub(world);
+        status("Figura agarrada");
+      } else {
+        status("Acerca el pellizco a la figura");
+      }
+    }
+
+    if (dragging && selected) {
+      selected.position.copy(world).add(dragOffset);
+      status("Moviendo figura");
+    }
+
+  } else {
+    if (dragging) status("Figura soltada");
+    dragging = false;
+  }
+}
+
+async function startCamera() {
+  try {
+    await stopCamera();
+
+    status("Activando cámara...");
+
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio:false,
+      video:{
+        facingMode:{ideal:cameraMode},
+        width:{ideal:640},
+        height:{ideal:480},
+        frameRate:{ideal:24,max:30}
+      }
+    });
+
+    video.srcObject = stream;
+    await video.play();
+
+    resizeScene();
+
+    if (!detector) {
+      detector = new Hands({
+        locateFile:file=>
+          "https://cdn.jsdelivr.net/npm/@mediapipe/hands/"+file
+      });
+
+      detector.setOptions({
+        maxNumHands:2,
+        modelComplexity:0,
+        minDetectionConfidence:0.5,
+        minTrackingConfidence:0.5
+      });
+
+      detector.onResults(processResults);
+    }
+
+    lastVideoTime = -1;
+
+    async function loop() {
+      if (!stream) return;
+
+      // Procesar solamente cuando hay un cuadro nuevo.
+      if (!processing && video.currentTime !== lastVideoTime) {
+        processing = true;
+        lastVideoTime = video.currentTime;
+
+        try {
+          await detector.send({image:video});
+        } catch(error) {
+          console.error(error);
+        }
+
+        processing = false;
+      }
+
+      frameId = requestAnimationFrame(loop);
+    }
+
+    loop();
+    status("Cámara activada");
+
+  } catch(error) {
+    console.error(error);
+    status("Error de cámara: "+error.message);
+    await stopCamera();
+  }
+}
+
+async function stopCamera() {
+  if (frameId) {
+    cancelAnimationFrame(frameId);
+    frameId = null;
+  }
+
+  if (stream) {
+    stream.getTracks().forEach(t=>t.stop());
+    stream = null;
+  }
+
+  video.srcObject = null;
+  dragging = false;
+  previousPalm = false;
+  scaleStart = null;
+}
+
+document.getElementById("start").onclick = startCamera;
+
+document.getElementById("stop").onclick = async()=>{
   await stopCamera();
- }
-}
-
-async function stopCamera(){
- if(frameId){
-  cancelAnimationFrame(frameId);
-  frameId=null;
- }
-
- if(stream){
-  stream.getTracks().forEach(t=>t.stop());
-  stream=null;
- }
-
- video.srcObject=null;
- dragging=false;
- pinchWasActive=false;
-}
-
-document.getElementById("start").onclick=startCamera;
-
-document.getElementById("stop").onclick=async()=>{
- await stopCamera();
- status("Cámara apagada");
+  status("Cámara apagada");
 };
 
-document.getElementById("create").onclick=()=>{
- createObject("cube");
+document.getElementById("create").onclick = ()=>{
+  createObject("cube");
 };
 
-document.getElementById("bigger").onclick=()=>{
- if(selected){
-  selected.scale.multiplyScalar(1.15);
- }else{
-  status("Selecciona una figura primero");
- }
+document.getElementById("bigger").onclick = ()=>{
+  if (selected) {
+    selected.scale.multiplyScalar(1.15);
+  } else {
+    status("Selecciona una figura primero");
+  }
 };
 
-document.getElementById("smaller").onclick=()=>{
- if(selected){
-  selected.scale.multiplyScalar(0.87);
- }else{
-  status("Selecciona una figura primero");
- }
+document.getElementById("smaller").onclick = ()=>{
+  if (selected) {
+    selected.scale.multiplyScalar(0.87);
+  } else {
+    status("Selecciona una figura primero");
+  }
 };
 
-document.getElementById("front").onclick=async()=>{
- cameraMode="user";
- document.getElementById("front").classList.add("active");
- document.getElementById("rear").classList.remove("active");
- if(stream)await startCamera();
+document.getElementById("front").onclick = async()=>{
+  cameraMode = "user";
+  document.getElementById("front").classList.add("active");
+  document.getElementById("rear").classList.remove("active");
+  if (stream) await startCamera();
 };
 
-document.getElementById("rear").onclick=async()=>{
- cameraMode="environment";
- document.getElementById("rear").classList.add("active");
- document.getElementById("front").classList.remove("active");
- if(stream)await startCamera();
+document.getElementById("rear").onclick = async()=>{
+  cameraMode = "environment";
+  document.getElementById("rear").classList.add("active");
+  document.getElementById("front").classList.remove("active");
+  if (stream) await startCamera();
 };
 
-setup();
+setup3D();
 
-window.addEventListener("resize",resize);
+window.addEventListener("resize",resizeScene);
 
 </script>
 </body>
